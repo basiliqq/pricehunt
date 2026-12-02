@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <ProjectReference Include="..\PriceHunt.Application\PriceHunt.Application.csproj" />
+    <!-- Referenced only by the composition root (Program.cs) to register the adapters. -->
+    <ProjectReference Include="..\PriceHunt.Infrastructure\PriceHunt.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Scalar.AspNetCore" />
+    <!-- Design-time only: lets `dotnet ef migrations add` use this project as the startup project. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="PriceHunt.IntegrationTests" />
+  </ItemGroup>
+
+</Project>

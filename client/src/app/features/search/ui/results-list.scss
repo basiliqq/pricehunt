@@ -1,0 +1,136 @@
+:host {
+  display: block;
+}
+
+.results {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  // Read by the highlight directive when a row receives its answer.
+  --highlight-color: color-mix(in srgb, var(--mat-sys-primary) 16%, transparent);
+
+  // A fixed height is what keeps the list still: a row looks different when its price arrives, but takes the same space.
+  box-sizing: border-box;
+  height: 56px;
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto auto;
+  align-items: center;
+  column-gap: 16px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+
+  &:last-child {
+    border-bottom-color: transparent;
+  }
+
+  &[data-status='failed'],
+  &[data-status='timedOut'],
+  &[data-status='cancelled'] {
+    color: var(--mat-sys-on-surface-variant);
+  }
+}
+
+.row--best {
+  background: color-mix(in srgb, var(--mat-sys-primary) 7%, transparent);
+  border-bottom-color: transparent;
+}
+
+.rank {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  font: var(--mat-sys-label-large);
+  color: var(--mat-sys-on-surface-variant);
+  background: var(--mat-sys-surface-container-high);
+
+  &:empty {
+    background: transparent;
+  }
+
+  .row--best & {
+    background: var(--mat-sys-primary);
+    color: var(--mat-sys-on-primary);
+  }
+}
+
+.name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  font: var(--mat-sys-title-medium);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.badge {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 8px;
+  font: var(--mat-sys-label-small);
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+}
+
+.time {
+  color: var(--mat-sys-on-surface-variant);
+  font-variant-numeric: tabular-nums;
+}
+
+.price {
+  min-width: 108px;
+  text-align: right;
+  font: var(--mat-sys-title-large);
+  font-variant-numeric: tabular-nums;
+}
+
+.note {
+  grid-column: 3 / -1;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  justify-self: end;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.spinner {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid var(--mat-sys-outline-variant);
+  border-top-color: var(--mat-sys-primary);
+  animation: spin 800ms linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .time {
+    display: none;
+  }
+
+  .row {
+    grid-template-columns: 32px minmax(0, 1fr) auto;
+  }
+
+  .note {
+    grid-column: 3;
+  }
+}

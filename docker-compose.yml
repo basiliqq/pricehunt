@@ -1,0 +1,22 @@
+# The whole application without a .NET SDK or Node.js on the machine:
+#
+#   docker compose up --build
+#
+# then open http://localhost:8080
+
+services:
+  api:
+    build: ./server
+    volumes:
+      # The SQLite database survives `docker compose down`; remove it with `docker compose down --volumes`.
+      - pricehunt-data:/data
+
+  web:
+    build: ./client
+    ports:
+      - "8080:80"
+    depends_on:
+      - api
+
+volumes:
+  pricehunt-data:

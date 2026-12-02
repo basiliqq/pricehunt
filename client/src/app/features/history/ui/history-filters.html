@@ -1,0 +1,40 @@
+<form class="filters" [formGroup]="form" aria-label="History filters">
+  <mat-form-field subscriptSizing="dynamic">
+    <mat-label>Start date – End date</mat-label>
+    <mat-date-range-input [rangePicker]="picker" formGroupName="dates">
+      <input matStartDate formControlName="start" placeholder="Start date" aria-label="Start date" />
+      <input matEndDate formControlName="end" placeholder="End date" aria-label="End date" />
+    </mat-date-range-input>
+    <mat-datepicker-toggle matIconSuffix [for]="picker" />
+    <mat-date-range-picker #picker />
+  </mat-form-field>
+
+  <app-supplier-select
+    [control]="form.controls.supplierIds"
+    [suppliers]="suppliers()"
+    emptyText="All suppliers"
+    subscriptSizing="dynamic"
+  />
+
+  <mat-form-field subscriptSizing="dynamic">
+    <mat-label>From location</mat-label>
+    <input matInput formControlName="fromLocation" maxlength="100" autocomplete="off" placeholder="Any" />
+  </mat-form-field>
+
+  <mat-form-field subscriptSizing="dynamic">
+    <mat-label>To location</mat-label>
+    <input matInput formControlName="toLocation" maxlength="100" autocomplete="off" placeholder="Any" />
+  </mat-form-field>
+
+  <mat-form-field subscriptSizing="dynamic">
+    <mat-label>Outcome</mat-label>
+    <mat-select formControlName="status" placeholder="Any outcome">
+      <mat-option [value]="null">Any outcome</mat-option>
+      @for (status of statuses; track status.value) {
+        <mat-option [value]="status.value">{{ status.label }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+
+  <button matButton type="button" class="clear" [disabled]="!hasFilters" (click)="clear()">Clear filters</button>
+</form>

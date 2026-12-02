@@ -1,0 +1,33 @@
+.banner {
+  margin-bottom: 16px;
+}
+
+.route {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  margin: 0 0 16px;
+  font: var(--mat-sys-title-large);
+}
+
+.route__dates {
+  font: var(--mat-sys-body-medium);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.results {
+  margin-top: 8px;
+}
+
+.empty {
+  color: var(--mat-sys-on-surface-variant);
+
+  p {
+    margin: 0;
+  }
+
+  p + p {
+    margin-top: 4px;
+  }
+}

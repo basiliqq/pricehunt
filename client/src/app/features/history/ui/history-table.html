@@ -1,0 +1,82 @@
+<!-- The slot is always there, so the table does not move when loading starts or ends. -->
+<div class="loading-slot">
+  @if (loading()) {
+    <mat-progress-bar mode="indeterminate" aria-label="Loading history" />
+  }
+</div>
+
+<div class="scroll">
+  <table
+    mat-table
+    class="table"
+    [dataSource]="items()"
+    [trackBy]="trackById"
+    [attr.aria-busy]="loading()"
+    matSort
+    matSortDisableClear
+    [matSortActive]="sort().sortBy"
+    [matSortDirection]="sort().sortDirection"
+    (matSortChange)="onSort($event)"
+  >
+    <ng-container matColumnDef="date">
+      <th mat-header-cell *matHeaderCellDef mat-sort-header start="desc">Date</th>
+      <td mat-cell *matCellDef="let item" class="numeric">{{ item.date | date: 'd MMM y, HH:mm:ss' }}</td>
+    </ng-container>
+
+    <ng-container matColumnDef="route">
+      <th mat-header-cell *matHeaderCellDef mat-sort-header>Route</th>
+      <td mat-cell *matCellDef="let item">{{ item.fromLocation }} → {{ item.toLocation }}</td>
+    </ng-container>
+
+    <ng-container matColumnDef="supplier">
+      <th mat-header-cell *matHeaderCellDef mat-sort-header>Supplier</th>
+      <td mat-cell *matCellDef="let item">{{ item.supplierName }}</td>
+    </ng-container>
+
+    <ng-container matColumnDef="price">
+      <th mat-header-cell *matHeaderCellDef mat-sort-header arrowPosition="before" class="right">Price</th>
+      <td mat-cell *matCellDef="let item" class="right numeric price">
+        @if (item.price !== null) {
+          {{ item.price | currency: 'USD' }}
+        } @else {
+          <span class="none" aria-label="No price">—</span>
+        }
+      </td>
+    </ng-container>
+
+    <ng-container matColumnDef="responseTime">
+      <th mat-header-cell *matHeaderCellDef mat-sort-header arrowPosition="before" class="right">Response time</th>
+      <td mat-cell *matCellDef="let item" class="right numeric">{{ item.responseTimeMs | duration }}</td>
+    </ng-container>
+
+    <ng-container matColumnDef="status">
+      <th mat-header-cell *matHeaderCellDef mat-sort-header>Outcome</th>
+      <td mat-cell *matCellDef="let item">
+        <span class="outcome" [attr.data-status]="item.status">{{ statusLabel(item.status) }}</span>
+      </td>
+    </ng-container>
+
+    <tr mat-header-row *matHeaderRowDef="columns"></tr>
+    <tr mat-row *matRowDef="let row; columns: columns" data-testid="history-row"></tr>
+
+    <tr class="mat-row" *matNoDataRow>
+      <td class="mat-cell empty" [attr.colspan]="columns.length">
+        @if (loading()) {
+          Loading…
+        } @else {
+          Nothing matches these filters yet. Run a search, or clear the filters.
+        }
+      </td>
+    </tr>
+  </table>
+</div>
+
+<mat-paginator
+  [length]="totalCount()"
+  [pageIndex]="paging().page - 1"
+  [pageSize]="paging().pageSize"
+  [pageSizeOptions]="pageSizes"
+  showFirstLastButtons
+  aria-label="History pages"
+  (page)="onPage($event)"
+/>

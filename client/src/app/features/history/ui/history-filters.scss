@@ -1,0 +1,31 @@
+.filters {
+  display: grid;
+  // The date range holds two dates, so it gets a wider column with a hard minimum.
+  grid-template-columns: minmax(260px, 1.5fr) repeat(4, minmax(0, 1fr)) auto;
+  gap: 16px;
+  align-items: center;
+}
+
+mat-form-field {
+  width: 100%;
+}
+
+.clear {
+  white-space: nowrap;
+}
+
+@media (max-width: 1180px) {
+  .filters {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .clear {
+    justify-self: start;
+  }
+}

@@ -1,0 +1,61 @@
+<form class="form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <mat-form-field>
+    <mat-label>From</mat-label>
+    <input
+      matInput
+      formControlName="fromLocation"
+      [matAutocomplete]="fromOptions"
+      [maxlength]="maxLocationLength"
+      autocomplete="off"
+    />
+    <mat-autocomplete #fromOptions="matAutocomplete">
+      @for (port of fromSuggestions(); track port) {
+        <mat-option [value]="port">{{ port }}</mat-option>
+      }
+    </mat-autocomplete>
+    @if (form.controls.fromLocation.hasError('required')) {
+      <mat-error>Enter where the shipment starts</mat-error>
+    }
+  </mat-form-field>
+
+  <mat-form-field>
+    <mat-label>To</mat-label>
+    <input
+      matInput
+      formControlName="toLocation"
+      [matAutocomplete]="toOptions"
+      [maxlength]="maxLocationLength"
+      autocomplete="off"
+    />
+    <mat-autocomplete #toOptions="matAutocomplete">
+      @for (port of toSuggestions(); track port) {
+        <mat-option [value]="port">{{ port }}</mat-option>
+      }
+    </mat-autocomplete>
+    @if (form.controls.toLocation.hasError('required')) {
+      <mat-error>Enter the destination</mat-error>
+    } @else if (form.controls.toLocation.hasError('sameLocation')) {
+      <mat-error>The destination must differ from the origin</mat-error>
+    }
+  </mat-form-field>
+
+  <mat-form-field>
+    <mat-label>From date – To date</mat-label>
+    <mat-date-range-input [rangePicker]="picker" [min]="today" formGroupName="dates">
+      <input matStartDate formControlName="start" placeholder="From date" aria-label="From date" />
+      <input matEndDate formControlName="end" placeholder="To date" aria-label="To date" />
+    </mat-date-range-input>
+    <mat-datepicker-toggle matIconSuffix [for]="picker" />
+    <mat-date-range-picker #picker />
+    <mat-error>Choose both dates, starting today or later</mat-error>
+  </mat-form-field>
+
+  <app-supplier-select [control]="form.controls.supplierIds" [suppliers]="suppliers()" />
+
+  <div class="actions">
+    <button matButton="filled" type="submit" class="submit">Search prices</button>
+    @if (searching()) {
+      <button matButton="outlined" type="button" (click)="cancelRequested.emit()">Cancel</button>
+    }
+  </div>
+</form>

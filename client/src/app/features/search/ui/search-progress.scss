@@ -1,0 +1,81 @@
+:host {
+  display: block;
+
+  // Semantic colours that Material 3 has no role for.
+  --status-success: #17754a;
+  --status-success-container: #dcf3e6;
+  --status-warning: #8a5300;
+  --status-warning-container: #ffe9c7;
+}
+
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 14px;
+  font: var(--mat-sys-label-large);
+  background: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
+
+  &[data-phase='completed'] {
+    background: var(--status-success-container);
+    color: var(--status-success);
+  }
+
+  &[data-phase='timedOut'] {
+    background: var(--status-warning-container);
+    color: var(--status-warning);
+  }
+
+  &[data-phase='failed'] {
+    background: var(--mat-sys-error-container);
+    color: var(--mat-sys-on-error-container);
+  }
+
+  &[data-phase='cancelled'] {
+    background: var(--mat-sys-surface-container-high);
+    color: var(--mat-sys-on-surface-variant);
+  }
+}
+
+.count {
+  font: var(--mat-sys-title-medium);
+  font-variant-numeric: tabular-nums;
+}
+
+.bar {
+  margin-top: 12px;
+  border-radius: 2px;
+
+  &[data-phase='completed'] {
+    --mat-progress-bar-active-indicator-color: var(--status-success);
+  }
+
+  &[data-phase='timedOut'] {
+    --mat-progress-bar-active-indicator-color: var(--status-warning);
+  }
+
+  &[data-phase='cancelled'],
+  &[data-phase='failed'] {
+    --mat-progress-bar-active-indicator-color: var(--mat-sys-outline);
+  }
+}
+
+.detail {
+  // One line reserved from the start, see the template.
+  min-height: 20px;
+  margin: 8px 0 0;
+  color: var(--mat-sys-on-surface-variant);
+
+  &[data-phase='failed'] {
+    color: var(--mat-sys-error);
+  }
+}

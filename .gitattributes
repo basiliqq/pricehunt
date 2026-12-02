@@ -1,0 +1,9 @@
+# Normalise line endings to LF in the repository and in the working tree,
+# so shell scripts, Dockerfiles and nginx.conf behave the same on every OS.
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.gif binary
+*.ico binary
+*.woff2 binary

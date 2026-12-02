@@ -1,0 +1,50 @@
+<div class="page">
+  <header>
+    <h1 class="page-title">Find a shipping price</h1>
+    <p class="page-lead">
+      Every selected supplier is asked at the same time. Prices appear as they arrive, cheapest first.
+    </p>
+  </header>
+
+  <section class="card" aria-label="Search">
+    @if (suppliers.status() === 'error') {
+      <div class="banner" role="alert">
+        <span>The list of suppliers could not be loaded. Check that the API is running.</span>
+        <button matButton type="button" (click)="suppliers.load()">Try again</button>
+      </div>
+    }
+
+    <app-search-form
+      [suppliers]="suppliers.suppliers()"
+      [searching]="store.isSearching()"
+      (searchRequested)="search($event)"
+      (cancelRequested)="store.cancel()"
+    />
+  </section>
+
+  @if (store.criteria(); as criteria) {
+    <section class="card" aria-labelledby="results-heading">
+      <h2 id="results-heading" class="route">
+        <span data-testid="results-route">{{ criteria.fromLocation }} → {{ criteria.toLocation }}</span>
+        <span class="route__dates">
+          {{ criteria.fromDate | date: 'd MMM y' }} – {{ criteria.toDate | date: 'd MMM y' }}
+        </span>
+      </h2>
+
+      <app-search-progress
+        [phase]="store.phase()"
+        [responded]="store.respondedCount()"
+        [total]="store.rows().length"
+        [durationMs]="store.durationMs()"
+        [error]="store.error()"
+      />
+
+      <app-results-list class="results" [rows]="store.rows()" />
+    </section>
+  } @else {
+    <section class="card empty">
+      <p>Choose a route and dates, then press <strong>Search prices</strong>.</p>
+      <p>Every search is saved. You can look through past prices on the History screen.</p>
+    </section>
+  }
+</div>

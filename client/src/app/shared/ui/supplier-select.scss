@@ -1,0 +1,14 @@
+:host {
+  display: block;
+}
+
+.field {
+  width: 100%;
+}
+
+.shortcuts {
+  display: flex;
+  gap: 4px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+}

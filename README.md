@@ -1,0 +1,388 @@
+# PriceHunt
+
+Live shipping-price search across seven suppliers, with a searchable price history.
+
+A user picks a route, a date range and suppliers. The server asks every selected supplier at the same time and streams each answer to the browser the moment it arrives, so the list fills in from cheapest to most expensive while suppliers are still responding. Every search and every supplier response is stored and can be filtered, sorted and paged on the History screen.
+
+![Search screen: prices arriving, cheapest first](docs/search.png)
+
+![History screen: every supplier response, filtered, sorted and paged by the server](docs/history.png)
+
+**Stack:** .NET 10 (ASP.NET Core, SignalR, EF Core, SQLite) and Angular 21 (standalone components, signals, zoneless, Angular Material).
+
+## Contents
+
+- [Run it](#run-it)
+- [Architecture](#architecture)
+- [Streaming: how and why](#streaming-how-and-why)
+- [Database](#database)
+- [API](#api)
+- [Design decisions and trade-offs](#design-decisions-and-trade-offs)
+- [What I would do differently](#what-i-would-do-differently)
+- [Tests](#tests)
+- [Where AI was used](#where-ai-was-used)
+
+## Run it
+
+You need the **.NET 10 SDK** and **Node.js 20.19+, 22.12+ or 24+**. Nothing else: no database to install, no configuration, no certificates.
+
+One command per project, from the repository root:
+
+```bash
+dotnet run --project server/src/PriceHunt.Api
+```
+
+```bash
+npm start --prefix client
+```
+
+Then open **http://localhost:4200**.
+
+- The API listens on `http://localhost:5080`. On first start it creates the SQLite file (`server/src/PriceHunt.Api/App_Data/pricehunt.db`) and its schema.
+- The first `npm start` installs the client's dependencies by itself; later starts skip that step.
+- The REST endpoints can be explored at `http://localhost:5080/scalar`, or with `server/src/PriceHunt.Api/PriceHunt.Api.http`.
+
+### Without the SDK or Node: Docker
+
+```bash
+docker compose up --build
+```
+
+Then open **http://localhost:8080**. nginx serves the built Angular app and proxies `/api` and the SignalR WebSocket to the API container; the database lives on a named volume.
+
+### The simulated suppliers
+
+They are defined in `server/src/PriceHunt.Api/appsettings.json`, not in code. Each answers after a random 0.5 to 5 seconds with a random price.
+
+| Supplier | Behaviour |
+|---|---|
+| Atlas Freight, BlueWave Lines, Cobalt Cargo, Delta Maritime, Eastwind Logistics | Always answer |
+| Falcon Forwarding | Fails about 30% of the time |
+| Granite Shipping | Never answers |
+
+Because Granite Shipping never answers, a search of all seven always ends as **Timed out** after 6 seconds with "6 of 7 suppliers responded". Deselect it and the search ends as **Completed** as soon as the last supplier has answered.
+
+## Architecture
+
+Two projects: `server/` and `client/`.
+
+```mermaid
+flowchart LR
+  subgraph client["client: Angular"]
+    direction TB
+    UI["Pages and components"] --> Stores["Stores (signals)"] --> Access["SearchHubClient, HistoryApi"]
+  end
+
+  subgraph api["PriceHunt.Api"]
+    Hub["SearchHub (SignalR)"]
+    Rest["Minimal API endpoints"]
+  end
+
+  subgraph app["PriceHunt.Application"]
+    Search["PriceSearchService"]
+    History["PriceHistoryService"]
+    Ports[["Ports: ISupplierClient, ISearchRepository, IPriceHistoryReader"]]
+  end
+
+  subgraph infra["PriceHunt.Infrastructure"]
+    Sim["SimulatedSupplierClient x 7"]
+    Ef["EF Core + SQLite"]
+  end
+
+  Domain["PriceHunt.Domain"]
+
+  Access -- "stream /hubs/search" --> Hub
+  Access -- "GET /api/..." --> Rest
+  Hub --> Search
+  Rest --> History
+  Search --> Ports
+  History --> Ports
+  Sim -. implements .-> Ports
+  Ef -. implements .-> Ports
+  app --> Domain
+```
+
+### Server
+
+| Project | Responsibility | Depends on |
+|---|---|---|
+| `PriceHunt.Domain` | `Search` aggregate and `SupplierResponse`; the rules that must always hold | nothing |
+| `PriceHunt.Application` | The two use cases (`PriceSearchService`, `PriceHistoryService`), validation, and the ports they need | Domain |
+| `PriceHunt.Infrastructure` | Adapters behind the ports: EF Core + SQLite, the simulated suppliers | Application |
+| `PriceHunt.Api` | Composition root: SignalR hub, REST endpoints, wire contracts, mapping, error handling | Application, Infrastructure |
+
+The dependency rule is enforced by project references, not by convention: the application layer cannot reference EF Core, SignalR or ASP.NET Core because those packages are simply not available to it. Each layer registers itself (`AddApplication`, `AddInfrastructure`), and `Program.cs` is the only place that knows about all of them.
+
+**Models and mapping.** There are four kinds of model, and every transition between them has exactly one home:
+
+| Transition | Where | How |
+|---|---|---|
+| Wire request to application input | `Api/Mapping` | extension methods (`request.ToCriteria()`) |
+| Application result to wire response | `Api/Mapping` | extension methods (`searchEvent.ToDto()`) |
+| Application input to entity | Domain | the aggregate's factory and methods (`Search.Start`, `RecordQuote`) |
+| Entity to table | `Infrastructure/Persistence/Configurations` | `IEntityTypeConfiguration` and value converters |
+| Tables to a history row | `PriceHistoryReader` | a LINQ projection that becomes one SQL statement |
+
+Mapping is written by hand. There are about six small mappings, the compiler checks them, and there is nothing to configure or to go wrong at run time.
+
+### Client
+
+```
+client/src/app
+├─ core/               shared across features: supplier catalogue, HTTP error messages
+├─ features/
+│  ├─ search/          data (hub client, models) -> state (store + pure reducer) -> ui (form, progress, list)
+│  └─ history/         data (HTTP API, models)   -> state (store)                -> ui (filters, table)
+└─ shared/             reusable pieces: FLIP list directive, supplier select, pipes, date helpers
+```
+
+Each feature has the same three layers. Components in `ui/` are presentational: they take inputs and emit outputs and know nothing about SignalR or HTTP. The page component of a feature connects them to the store.
+
+## Streaming: how and why
+
+### How
+
+The search is a **SignalR server-to-client stream**. The browser invokes the hub method `Search` on `/hubs/search`; the method returns an `IAsyncEnumerable` and every item is sent as soon as it is produced.
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant H as SearchHub
+  participant S as PriceSearchService
+  participant P as Suppliers
+  participant D as SQLite
+
+  B->>H: stream Search(criteria)
+  H->>S: SearchAsync(criteria, token)
+  S-->>B: started (search id, suppliers, time limit)
+  S->>P: GetQuoteAsync x N, all at once, same token
+  loop as each supplier answers
+    P-->>S: price or error
+    S-->>B: quote or failure
+  end
+  Note over S: everyone answered, or 6 s passed, or cancelled
+  S-->>B: ended (completed or timedOut)
+  S->>D: one transaction: search + responses
+  S-->>B: stream completes
+```
+
+The core is one method, `PriceSearchService.RunAsync`:
+
+- **Nothing waits for everything.** All supplier calls start together. `Task.WhenEach` hands them back in completion order, and each answer is yielded immediately.
+- **A failure stays where it happened.** Every supplier call is wrapped so that it always completes with an outcome (price, failure, or no response) and never throws. One supplier's exception cannot reach the others or the stream.
+- **The 6-second limit.** One `CancellationTokenSource` with a 6-second timer is linked with the caller's token, and that linked token goes into every supplier call. When the timer fires, the calls still running are cancelled, the search is finished with what it has, and the client gets `ended` with status `timedOut`. `WaitAsync(token)` makes the limit binding even for a supplier adapter that ignores its token.
+- **Cancellation reaches the suppliers.** When the browser disposes the stream, SignalR sends a `CancelInvocation` message and cancels the token passed to the hub method. A dropped connection does the same. That token is the caller's half of the linked token above, so it reaches every supplier call still in flight.
+- **Starting a new search cancels the previous one, twice over.** The client unsubscribes from the old stream before it starts the new one. Independently, the hub allows one active search per connection (`ActiveSearch`) and cancels the old one itself, so the guarantee does not depend on the client behaving.
+
+### Stale results cannot appear
+
+A result of an old search can never show up in a new one, for three independent reasons:
+
+1. `SearchStore.search()` unsubscribes from the previous stream first. After `unsubscribe()` RxJS delivers nothing more to that subscriber.
+2. Unsubscribing disposes the SignalR stream; the client library drops any item that still arrives for a disposed invocation.
+3. Every event carries its `searchId`, and the reducer ignores events of any search but the current one.
+
+### No flicker, no jumps
+
+- **One row per supplier, from the first moment.** A row starts as "waiting" and later shows a price, an error or "no response". The number of rows never changes, and every row has the same fixed height, so the list never changes size and nothing below it moves.
+- **Rows are moved, not rebuilt.** `@for (...; track row.supplierId)` makes Angular keep each row's DOM node and only move it when the order changes. An E2E test tags the nodes at the start and checks the same nodes are there at the end.
+- **Moves are animated.** A small directive (`FlipList`) applies the FLIP technique with the Web Animations API: after a re-order, each row that moved glides from its old position to its new one. Only `transform` is animated, an interrupted animation continues from where the row actually is, and `prefers-reduced-motion` is respected.
+- **Equal prices never swap.** The sort is stable.
+
+### Why SignalR
+
+The requirement is a one-way stream that the client must be able to cancel, with cancellation reaching the supplier calls. SignalR fits that precisely:
+
+- **Streaming is a first-class feature.** A hub method returns `IAsyncEnumerable<T>`; framing, completion and error reporting are the framework's job.
+- **Cancellation is part of the protocol.** Disposing the client-side subscription cancels the server-side `CancellationToken`. I did not have to design a cancel message or rely on the server noticing a closed TCP connection through however many proxies sit in between.
+- **A connection has an identity.** That is what makes the server-side "one active search per connection" rule possible.
+- **One connection for all searches**, with automatic reconnect and transport fallback (WebSockets, then Server-Sent Events, then long polling) for networks that block WebSockets.
+
+It has real costs, and for this problem the alternatives are close:
+
+| Option | For | Against |
+|---|---|---|
+| **SignalR** (chosen) | Streaming and cancellation built in; connection identity; reconnect and transport fallback | A client library (about 48 kB minified); stateful connections, so scaling out needs sticky sessions; not plain HTTP, so harder to try with `curl` |
+| **Server-Sent Events** (`POST` returning `text/event-stream`, read with `fetch`) | Plain HTTP; one request is one search, and closing it is the cancellation; no library; .NET 10 has `TypedResults.ServerSentEvents` | Cancellation depends on the disconnect being noticed through every proxy; a small SSE parser to write on the client; no connection identity |
+| **Fetch streaming of NDJSON** | Simplest wire format | Same as SSE, without the standard content type that proxies know not to buffer |
+| **Raw WebSockets** | Full control | Framing, a cancel message, reconnects and fallback would all be mine to write: SignalR without the tested parts |
+| **Polling** | Works everywhere | Not streaming: latency or load, pick one, and cancellation becomes a separate endpoint |
+
+SSE over `fetch` is the leanest design that satisfies the requirements, and I would consider it first for a public API. I chose SignalR because explicit, protocol-level cancellation is the heart of this assignment and it is exactly what SignalR provides.
+
+## Database
+
+SQLite, through EF Core. The schema is created by a migration that the API applies on startup, so there is nothing to run by hand.
+
+```mermaid
+erDiagram
+  Searches ||--o{ SupplierResponses : "has"
+  Searches {
+    TEXT Id PK "GUID v7, generated by the application"
+    TEXT FromLocation "case-insensitive (NOCASE)"
+    TEXT ToLocation "case-insensitive (NOCASE)"
+    TEXT FromDate "yyyy-MM-dd"
+    TEXT ToDate "yyyy-MM-dd"
+    TEXT SupplierIds "JSON array: the selected suppliers"
+    INTEGER StartedAt "Unix milliseconds, UTC"
+    INTEGER DurationMs
+    TEXT Status "Completed, TimedOut or Cancelled"
+  }
+  SupplierResponses {
+    INTEGER Id PK "autoincrement"
+    TEXT SearchId FK "cascade delete"
+    TEXT SupplierId
+    TEXT SupplierName "snapshot, case-insensitive"
+    TEXT Status "Succeeded, Failed or TimedOut"
+    INTEGER Price "in cents; NULL unless Succeeded"
+    INTEGER ResponseTimeMs
+    INTEGER RespondedAt "Unix milliseconds, UTC"
+    TEXT Error "NULL unless Failed"
+  }
+```
+
+**`Searches`**: one row per search, with its parameters, timestamp and final status.
+
+**`SupplierResponses`**: one row per supplier per search. A failure is a row with status `Failed` and the error text. A supplier that did not answer before the deadline is a row with status `TimedOut`. When a search is cancelled, suppliers that had not answered get no row: they were cut off, which says nothing about them.
+
+**Indexes and constraints**
+
+| | Purpose |
+|---|---|
+| `UNIQUE (SearchId, SupplierId)` | One answer per supplier per search; its leading column also serves the foreign key |
+| `(RespondedAt)` | History by date range, newest first |
+| `(SupplierId, RespondedAt)` | History narrowed to a few suppliers |
+| `CHECK ((Status = 'Succeeded') = (Price IS NOT NULL))` | A price exists exactly when the supplier succeeded |
+
+**Choices forced by SQLite.** SQLite has no date, decimal or interval types, and EF Core cannot translate comparison or ordering of `DateTimeOffset` or `TimeSpan` for it. Since the history must be filtered by date and sorted by date, price and response time *in the database*, those columns are stored in forms that sort and index natively:
+
+- timestamps as Unix milliseconds (`INTEGER`), through a value converter;
+- money as integer cents, the usual way to store money exactly;
+- durations as integer milliseconds;
+- enums as text, so the data stays readable in any SQLite browser.
+
+The converters are applied model-wide in `ConfigureConventions`, so no entity configuration can forget them.
+
+The database runs in write-ahead-log mode, which EF Core turns on when it creates a SQLite file, so the history can be read while a search is being written.
+
+**Supplier names are a snapshot.** Suppliers are adapters defined in configuration, not rows a user manages, so there is no `Suppliers` table. A history row records the name the supplier had at the time; history is a log of facts and should not change when a supplier is renamed.
+
+## API
+
+### Search: SignalR hub `/hubs/search`
+
+Streaming method `Search(request)`:
+
+```jsonc
+// request
+{
+  "fromLocation": "Shanghai",
+  "toLocation": "Rotterdam",
+  "fromDate": "2026-12-10",
+  "toDate": "2026-12-20",
+  "supplierIds": ["atlas-freight", "delta-maritime"]   // omit or null for all suppliers
+}
+```
+
+```jsonc
+// stream items, in order
+{ "type": "started", "searchId": "0193…", "startedAt": "2026-12-01T09:00:00+00:00", "timeoutMs": 6000,
+  "suppliers": [{ "id": "atlas-freight", "name": "Atlas Freight" }, …] }
+
+{ "type": "quote",   "searchId": "0193…", "supplierId": "delta-maritime", "supplierName": "Delta Maritime",
+  "price": 1082.91, "responseTimeMs": 1120 }
+
+{ "type": "failure", "searchId": "0193…", "supplierId": "falcon-forwarding", "supplierName": "Falcon Forwarding",
+  "reason": "Falcon Forwarding is temporarily unavailable.", "responseTimeMs": 2310 }
+
+{ "type": "ended",   "searchId": "0193…", "status": "completed", "respondedCount": 2, "supplierCount": 2,
+  "durationMs": 2315 }   // status: "completed" | "timedOut"
+```
+
+An invalid request fails the invocation with a readable message, before anything is streamed. `ended` is sent the moment the search is over; the stream completes right after it, once the search has been stored. A cancelled search completes the stream without `ended`.
+
+### REST
+
+| Endpoint | |
+|---|---|
+| `GET /api/suppliers` | The suppliers that can be searched and filtered by |
+| `GET /api/history` | Past supplier responses, filtered, sorted and paged on the server |
+| `GET /health` | Liveness |
+
+`GET /api/history` parameters, all optional:
+
+| Parameter | Meaning |
+|---|---|
+| `startDate`, `endDate` | Calendar days (`yyyy-MM-dd`), both inclusive |
+| `timeZone` | IANA zone the dates are in, for example `Asia/Jerusalem`. Default `UTC` |
+| `supplierIds` | Repeat for several suppliers. Omit for all |
+| `fromLocation`, `toLocation` | Case-insensitive "contains" |
+| `status` | `succeeded`, `failed`, `timedOut`. Repeat for several |
+| `sortBy` | `date` (default), `route`, `supplier`, `price`, `responseTime`, `status` |
+| `sortDirection` | `asc` or `desc` (default) |
+| `page`, `pageSize` | 1-based page; page size 1 to 100, default 20 |
+
+The response is `{ "items": […], "page": 1, "pageSize": 20, "totalCount": 137 }`. Invalid parameters produce a `400` problem document (RFC 9457) listing the errors per field.
+
+## Design decisions and trade-offs
+
+**A search is stored once, when it ends.** The pipeline keeps the search in memory while it runs and writes it, with all its responses, in one transaction at the end. The hot path that streams prices never touches the database, each search costs one small write (which matters for single-writer SQLite), and only final statuses are ever stored. The write uses `CancellationToken.None` on purpose: when the client has cancelled, its token is already signalled, yet the search, now `Cancelled`, still has to be recorded. The price is that a crash mid-search loses that search. With a 6-second maximum I accepted that.
+
+**`ended` is sent before the write.** The 6-second limit is a promise to the user, so it must not depend on how quickly the database answers: the client is told the moment the search is over, and the search is stored immediately afterwards. The stream itself completes only after the write, so for an API client "stream completed" means "stored". I started with the opposite order and measured it: the first write after startup takes about 0.3 seconds while EF Core warms up, which made the first search last 6.3 seconds.
+
+**A failure to store never becomes the user's problem.** If the write fails, it is logged and the stream still ends normally: the user already has the prices.
+
+**The domain protects its own rules.** `Search` allows only selected suppliers to answer, each at most once, and nothing after it has finished. The pipeline cannot record an inconsistent search even if it has a bug.
+
+**Validation happens in one place per use case**, in the application layer, and both transports report it in their own way: REST as a `400` problem document, SignalR as a hub error with the same message. Search validation runs eagerly, before the stream starts, because an iterator method executes nothing until it is enumerated.
+
+**Stateless services are singletons; database contexts are short-lived.** A pooled `IDbContextFactory` hands out a context per operation, so no `DbContext` lives as long as a 6-second stream does.
+
+**Time is injected.** Everything uses `TimeProvider`, so the unit tests run the 6-second deadline in virtual time, with no sleeping, and durations are measured with the monotonic clock rather than by subtracting wall-clock times.
+
+**Sorting and paging are done by the server.** The table shows exactly the page it is given. Paging is offset-based because the screen needs "sort by any column" and "go to page N"; a unique tie-breaker (the id) keeps pages from overlapping.
+
+**Dates in the history filter are the user's days.** A search made at 00:30 in Tel Aviv belongs to "today" for that user, although in UTC it was yesterday. The client sends its IANA time zone with the dates, and the server converts whole local days to a UTC interval, including the days when midnight is skipped or repeated by a clock change.
+
+**No MediatR, AutoMapper, generic repository or NgRx.** Two use cases do not need a mediator between a hub and a service, and six mappings do not need a mapping library (both libraries also moved to a commercial licence in 2025). EF Core's `DbSet` already is a repository, so the application gets two narrow ports that say exactly what it needs instead of an `IRepository<T>`. On the client, signals hold the state and RxJS handles the two places where streams matter.
+
+**Signals for state, RxJS for streams.** The history query is a `computed` signal; turning it into requests goes through `switchMap`, which cancels the request for a query the user has already replaced. `httpResource` would do the same in less code, but it is still marked experimental in Angular 21, so I used the stable APIs.
+
+**Versions.** .NET 10 is the current LTS. I chose Angular 21 (LTS) over 22 because it runs on Node 20.19+, 22.12+ and 24, while Angular 22 needs Node 22.22+ or 24.15+: the project should start on a reviewer's machine without upgrading Node.
+
+## What I would do differently
+
+With more time, or for production:
+
+- **Resilience per supplier.** Real adapters would get their own timeout, retry and circuit breaker (for example with `Microsoft.Extensions.Resilience`), so a supplier that is down stops being called for a while instead of costing every search its full wait.
+- **Decouple persistence from the stream.** Hand finished searches to a background writer through a channel or an outbox. A failed write could then be retried, and the stream would not stay open for the write.
+- **Keyset pagination** for the history once it is large; offset paging gets slower with depth.
+- **Locations as reference data.** Free text is enough here. Real routes would use UN/LOCODE ports with an indexed id, which also makes the route filter index-friendly; today it is a `LIKE '%…%'` scan.
+- **Scale-out.** SignalR connections are stateful. More than one API instance needs sticky sessions (or WebSockets only, without negotiation). No backplane is required, because a stream only ever talks to the connection that started it.
+- **Authentication and rate limiting.** A search fans out to seven suppliers, so an anonymous endpoint is an amplifier.
+- **Observability.** OpenTelemetry traces across the fan-out and metrics per supplier (latency, failure rate, timeouts): the data in `SupplierResponses` is exactly what an operations dashboard would want.
+- **Currency.** Prices are plain USD amounts. Real quotes need a currency and a conversion policy before they can be compared.
+- **The history filters in the URL**, so a filtered view can be bookmarked and shared.
+- **Many more suppliers.** With hundreds instead of seven I would batch UI updates per animation frame and virtualise the list.
+- **CI** running the three test suites on every push.
+
+## Tests
+
+| Suite | Count | What it covers | Run |
+|---|---|---|---|
+| Server unit tests | 67 | The search pipeline in virtual time (ordering, failure isolation, deadline, cancellation, a supplier that ignores cancellation, a failing database), validation, the domain rules, time-zone handling, the simulator | `dotnet test` in `server/` |
+| Server integration tests | 40 | The real application in memory with a real SignalR client over WebSockets and a real SQLite file: streaming, storing, deadline, closing the stream, losing the connection, a new search cancelling the old one; every history filter, every sortable column, paging, validation | same command |
+| Client unit tests | 56 | The search reducer (ordering, progress, final states, stale events), the stores, DOM node reuse on re-ordering, the history query string | `npm test` in `client/` |
+| End-to-end tests | 7 | Both projects together in a real browser with real timings: prices appearing gradually and always in order, DOM nodes surviving re-ordering, completion, replacing and cancelling a search (cross-checked against what was stored), history filtering, sorting and paging | `npm run e2e` in `client/` |
+
+The E2E suite needs a browser once: `npx playwright install chromium` in `client/`. It starts the API and the client itself if they are not already running.
+
+## Where AI was used
+
+AI tools are allowed for this assignment and I used one throughout: **Claude Code** (Anthropic), running as a coding agent on my machine.
+
+- **Planning.** The agent read the assignment and proposed an architecture and a plan. The choices it put to me, I made: .NET 10 with Angular 21 LTS; SignalR for streaming (the agent recommended Server-Sent Events over `fetch`, and I chose SignalR); explicit mapping and plain application services rather than AutoMapper and MediatR; Docker Compose and Playwright as additions.
+- **Implementation.** The code of both projects, the EF Core migration, the tests, the Docker files and this README were written by the agent following that plan.
+- **Verification.** The agent ran the builds and the test suites, drove the application in a browser (live search, replacing and cancelling a search, history), checked the API logs for cancellation, and built and smoke-tested the Docker setup.
+
+Documentation lookups were also done by the agent, against the current .NET, EF Core, Angular and Angular Material documentation.

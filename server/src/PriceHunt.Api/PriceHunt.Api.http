@@ -1,0 +1,25 @@
+@host = http://localhost:5080
+
+### Suppliers available for searching and filtering
+GET {{host}}/api/suppliers
+
+### History: first page, newest first
+GET {{host}}/api/history
+
+### History: one day in the user's time zone, two suppliers, cheapest first
+GET {{host}}/api/history?startDate=2026-12-01&endDate=2026-12-06&timeZone=Asia/Jerusalem&supplierIds=atlas-freight&supplierIds=delta-maritime&status=succeeded&sortBy=price&sortDirection=asc&page=1&pageSize=10
+
+### History: filtered by route (case-insensitive "contains")
+GET {{host}}/api/history?fromLocation=shang&toLocation=rotter
+
+### History: suppliers that failed or never answered
+GET {{host}}/api/history?status=failed&status=timedOut&sortBy=supplier&sortDirection=asc
+
+### History: validation error (400 problem details)
+GET {{host}}/api/history?pageSize=1000&startDate=2026-12-06&endDate=2026-12-01
+
+### Health
+GET {{host}}/health
+
+### OpenAPI document (Development only). Interactive reference: {{host}}/scalar
+GET {{host}}/openapi/v1.json

@@ -1,0 +1,47 @@
+<ol class="results" [appFlipList]="rows()" aria-label="Supplier prices, cheapest first">
+  @for (row of rows(); track row.supplierId; let index = $index) {
+    <li
+      class="row"
+      [class.row--best]="index === 0 && row.status === 'quoted'"
+      [attr.data-status]="row.status"
+      [attr.data-supplier]="row.supplierId"
+      [appHighlightOnChange]="row.status"
+      data-testid="result-row"
+    >
+      <span class="rank" aria-hidden="true">
+        @if (row.status === 'quoted') {
+          {{ index + 1 }}
+        }
+      </span>
+
+      <span class="name">
+        {{ row.supplierName }}
+        @if (index === 0 && row.status === 'quoted') {
+          <span class="badge">Best price</span>
+        }
+      </span>
+
+      @switch (row.status) {
+        @case ('quoted') {
+          <span class="time">{{ row.responseTimeMs | duration }}</span>
+          <span class="price" data-testid="result-price">{{ row.price | currency: 'USD' }}</span>
+        }
+        @case ('pending') {
+          <span class="note note--waiting">
+            <span class="spinner" aria-hidden="true"></span>
+            Waiting for a price…
+          </span>
+        }
+        @case ('failed') {
+          <span class="note" [title]="row.reason ?? ''">Unavailable</span>
+        }
+        @case ('timedOut') {
+          <span class="note">No response</span>
+        }
+        @case ('cancelled') {
+          <span class="note">Not received</span>
+        }
+      }
+    </li>
+  }
+</ol>

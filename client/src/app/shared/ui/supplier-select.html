@@ -1,0 +1,20 @@
+<mat-form-field class="field" [subscriptSizing]="subscriptSizing()">
+  <mat-label>{{ label() }}</mat-label>
+
+  <mat-select [formControl]="control()" [placeholder]="emptyText()" multiple panelClass="supplier-select-panel">
+    <mat-select-trigger>{{ summary() }}</mat-select-trigger>
+
+    <div class="shortcuts">
+      <button matButton type="button" (click)="selectAll()">Select all</button>
+      <button matButton type="button" (click)="clear()">Clear</button>
+    </div>
+
+    @for (supplier of suppliers(); track supplier.id) {
+      <mat-option [value]="supplier.id">{{ supplier.name }}</mat-option>
+    }
+  </mat-select>
+
+  @if (control().hasError('required')) {
+    <mat-error>{{ requiredMessage() }}</mat-error>
+  }
+</mat-form-field>

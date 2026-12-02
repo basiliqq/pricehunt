@@ -1,0 +1,34 @@
+.form {
+  display: grid;
+  // The date range needs room for two dates, so it gets a wider column with a hard minimum.
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(280px, 1.3fr) minmax(0, 1.1fr);
+  gap: 4px 16px;
+  align-items: start;
+}
+
+mat-form-field {
+  width: 100%;
+}
+
+.actions {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.submit {
+  min-width: 160px;
+}
+
+@media (max-width: 960px) {
+  .form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

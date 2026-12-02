@@ -1,0 +1,19 @@
+<!-- A live region: screen readers announce progress and the final state without the user moving focus. -->
+<div class="summary" role="status" aria-live="polite">
+  <span class="status" [attr.data-phase]="phase()" data-testid="search-status">{{ statusLabel() }}</span>
+
+  <span class="count" data-testid="search-progress">
+    <strong>{{ responded() }}</strong> of <strong>{{ total() }}</strong> suppliers responded
+  </span>
+</div>
+
+<mat-progress-bar
+  class="bar"
+  mode="determinate"
+  [value]="percent()"
+  [attr.data-phase]="phase()"
+  aria-label="Suppliers that have responded"
+/>
+
+<!-- The line is always there, so the list below does not shift when the final message appears. -->
+<p class="detail" [attr.data-phase]="phase()">{{ detail() }}</p>

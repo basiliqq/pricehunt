@@ -1,0 +1,16 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/PriceHunt.Domain/PriceHunt.Domain.csproj" />
+    <Project Path="src/PriceHunt.Application/PriceHunt.Application.csproj" />
+    <Project Path="src/PriceHunt.Infrastructure/PriceHunt.Infrastructure.csproj" />
+    <Project Path="src/PriceHunt.Api/PriceHunt.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/PriceHunt.UnitTests/PriceHunt.UnitTests.csproj" />
+    <Project Path="tests/PriceHunt.IntegrationTests/PriceHunt.IntegrationTests.csproj" />
+  </Folder>
+  <Folder Name="/Solution Items/">
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+  </Folder>
+</Solution>
