@@ -112,6 +112,61 @@ public sealed class PriceSearchServiceTests
     }
 
     [Fact(Timeout = TestTimeoutMs)]
+    public async Task A_supplier_failure_without_a_message_is_reported_as_unexpected()
+    {
+        var a = new ScriptedSupplier("a");
+        await using var search = Start(Criteria(), TestContext.Current.CancellationToken, a);
+        await search.NextAsync<SearchStarted>();
+
+        a.Fail(new SupplierException(" "));
+
+        Assert.Equal("Unexpected supplier error.", (await search.NextAsync<SupplierFailed>()).Reason);
+    }
+
+    [Theory(Timeout = TestTimeoutMs)]
+    [InlineData(0)]
+    [InlineData(-5)]
+    [InlineData(0.004)] // rounds to nothing
+    public async Task A_supplier_that_answers_with_an_unusable_price_fails_alone(double price)
+    {
+        var (broken, healthy) = (new ScriptedSupplier("broken"), new ScriptedSupplier("healthy"));
+        await using var search = Start(Criteria(), TestContext.Current.CancellationToken, broken, healthy);
+        await search.NextAsync<SearchStarted>();
+
+        broken.Answer((decimal)price);
+        var failure = await search.NextAsync<SupplierFailed>();
+        Assert.Equal("broken", failure.Supplier.Id);
+        Assert.Equal("The supplier returned an invalid price.", failure.Reason);
+
+        // The search carries on: the other supplier's price arrives and the search completes.
+        healthy.Answer(250m);
+        Assert.Equal(250m, (await search.NextAsync<QuoteReceived>()).Price);
+        Assert.Equal(SearchStatus.Completed, (await search.NextAsync<SearchEnded>()).Status);
+        await search.AssertFinishedAsync();
+
+        var saved = Assert.Single(_repository.Saved);
+        var failed = Assert.Single(saved.Responses, response => response.SupplierId == "broken");
+        Assert.Equal(SupplierResponseStatus.Failed, failed.Status);
+        Assert.Null(failed.Price);
+    }
+
+    [Fact(Timeout = TestTimeoutMs)]
+    public async Task Streams_a_price_exactly_as_it_is_stored()
+    {
+        var a = new ScriptedSupplier("a");
+        await using var search = Start(Criteria(), TestContext.Current.CancellationToken, a);
+        await search.NextAsync<SearchStarted>();
+
+        a.Answer(1234.565m);
+
+        // Rounded to cents before it is streamed, so the live list and the history can never disagree.
+        Assert.Equal(1234.57m, (await search.NextAsync<QuoteReceived>()).Price);
+        await search.NextAsync<SearchEnded>();
+        await search.AssertFinishedAsync();
+        Assert.Equal(1234.57m, Assert.Single(Assert.Single(_repository.Saved).Responses).Price);
+    }
+
+    [Fact(Timeout = TestTimeoutMs)]
     public async Task Times_out_at_the_deadline_with_the_results_collected_so_far()
     {
         var (fast, silent) = (new ScriptedSupplier("fast"), new ScriptedSupplier("silent"));

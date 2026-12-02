@@ -5,7 +5,7 @@
       [class.row--best]="index === 0 && row.status === 'quoted'"
       [attr.data-status]="row.status"
       [attr.data-supplier]="row.supplierId"
-      [appHighlightOnChange]="row.status"
+      [appHighlightOnChange]="arrival(row)"
       data-testid="result-row"
     >
       <span class="rank" aria-hidden="true">

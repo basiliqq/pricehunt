@@ -24,14 +24,11 @@ public enum SortDirection
 /// </summary>
 public sealed record PriceHistoryQuery
 {
-    /// <summary>First calendar day to include, in <see cref="TimeZone"/>.</summary>
-    public DateOnly? StartDate { get; init; }
+    /// <summary>Start of the period, inclusive. <c>null</c> leaves it open.</summary>
+    public DateTimeOffset? From { get; init; }
 
-    /// <summary>Last calendar day to include (the whole day), in <see cref="TimeZone"/>.</summary>
-    public DateOnly? EndDate { get; init; }
-
-    /// <summary>IANA time zone the dates are expressed in, for example <c>Europe/Kyiv</c>. Defaults to UTC.</summary>
-    public string? TimeZone { get; init; }
+    /// <summary>End of the period, exclusive. <c>null</c> leaves it open.</summary>
+    public DateTimeOffset? Until { get; init; }
 
     /// <summary>One, several or all suppliers. <c>null</c> or empty means all.</summary>
     public IReadOnlyCollection<string>? SupplierIds { get; init; }

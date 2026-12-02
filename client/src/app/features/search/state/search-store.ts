@@ -17,12 +17,14 @@ import {
  * Runs searches and holds what the search screen shows. Provided in root, so the results survive a trip
  * to the history screen and back.
  *
- * A result of an old search can never show up in a new one, for three independent reasons:
+ * A result of an old search can never show up in a new one. Three things stand in the way:
  * 1. `search()` unsubscribes from the previous stream before it starts the next. After `unsubscribe()` RxJS
- *    delivers nothing more to that subscriber.
+ *    delivers nothing more to that subscriber. This alone is enough.
  * 2. Unsubscribing disposes the SignalR stream. The client library drops items of a disposed invocation,
  *    and the server cancels the search itself.
- * 3. Every event carries its `searchId`, and the reducer ignores events of any search but the current one.
+ * 3. Every `quote`, `failure` and `ended` event carries its `searchId`, and the reducer ignores those of any
+ *    search but the current one. A second line of defence, not a guard that stands alone: the reducer learns
+ *    the current id from the first `started` event it is given, so 1 and 2 are what keep an old one away.
  */
 @Injectable({ providedIn: 'root' })
 export class SearchStore {

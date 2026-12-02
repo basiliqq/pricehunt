@@ -3,7 +3,7 @@ using PriceHunt.Domain.Searches;
 namespace PriceHunt.Application.History;
 
 /// <summary>
-/// A validated history request in the terms the data store understands: UTC instants instead of local calendar days,
+/// A validated history request in the terms the data store understands: nothing left to check,
 /// and no optional paging or sorting left to decide.
 /// </summary>
 /// <param name="From">Inclusive lower bound of the response timestamp.</param>

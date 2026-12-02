@@ -24,4 +24,13 @@ import { SupplierRow } from '../state/search-state';
 export class ResultsList {
   /** Rows in display order: cheapest first. */
   readonly rows = input.required<readonly SupplierRow[]>();
+
+  /**
+   * What the highlight watches: the answer a supplier has given, if it has given one. A row that goes back to
+   * "waiting" when the next search starts, or is closed as "not received" or "no response" when a search is
+   * cancelled or runs out of time, has received nothing, so the whole list must not flash at those moments.
+   */
+  protected arrival(row: SupplierRow): 'quoted' | 'failed' | null {
+    return row.status === 'quoted' || row.status === 'failed' ? row.status : null;
+  }
 }

@@ -49,6 +49,45 @@ describe('ResultsList', () => {
     expect(highlighted.map((row) => row.dataset['supplier'])).toEqual(['delta']);
   });
 
+  it('highlights a supplier that answers with a failure too', async () => {
+    await render([pending('atlas'), pending('bravo')]);
+
+    await render([pending('atlas'), { ...pending('bravo'), status: 'failed', reason: 'Unavailable.' }]);
+
+    const highlighted = vi.mocked(Element.prototype.animate).mock.contexts as HTMLElement[];
+    expect(highlighted.map((row) => row.dataset['supplier'])).toEqual(['bravo']);
+  });
+
+  it('does not flash the list when the next search puts every row back to waiting', async () => {
+    await render([quoted('delta', 1200), quoted('atlas', 1900), { ...pending('bravo'), status: 'failed' }]);
+
+    await render([pending('delta'), pending('atlas'), pending('bravo')]);
+
+    expect(Element.prototype.animate).not.toHaveBeenCalled();
+  });
+
+  it('does not flash rows that are closed without an answer when a search is cancelled or times out', async () => {
+    await render([quoted('delta', 1200), pending('atlas'), pending('bravo')]);
+
+    await render([
+      quoted('delta', 1200),
+      { ...pending('atlas'), status: 'cancelled' },
+      { ...pending('bravo'), status: 'timedOut' },
+    ]);
+
+    expect(Element.prototype.animate).not.toHaveBeenCalled();
+  });
+
+  it('highlights an answer again in the search after the one it first arrived in', async () => {
+    await render([quoted('delta', 1200), pending('atlas')]);
+    await render([pending('delta'), pending('atlas')]);
+
+    await render([quoted('delta', 1250), pending('atlas')]);
+
+    const highlighted = vi.mocked(Element.prototype.animate).mock.contexts as HTMLElement[];
+    expect(highlighted.map((row) => row.dataset['supplier'])).toEqual(['delta']);
+  });
+
   it('keeps one row per supplier in every state, so the list never changes height', async () => {
     await render([pending('atlas'), pending('bravo'), pending('delta')]);
     expect(rowElements()).toHaveLength(3);

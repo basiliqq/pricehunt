@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using PriceHunt.Api.Contracts;
 using PriceHunt.Application.Common;
@@ -8,11 +9,16 @@ namespace PriceHunt.Api.Mapping;
 
 internal static class HistoryMappings
 {
-    /// <exception cref="ValidationException">An enum-like parameter holds a value that is not part of the contract.</exception>
+    // Fractional seconds are optional; "K" stands for "Z", an offset such as "+02:00", or nothing at all.
+    private const string InstantFormat = "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFK";
+
+    /// <exception cref="ValidationException">A parameter holds a value that cannot be read as what it stands for.</exception>
     public static PriceHistoryQuery ToQuery(this HistoryRequest request)
     {
         var errors = new Dictionary<string, string[]>(StringComparer.Ordinal);
 
+        var from = ParseInstant(request.From, "from", errors);
+        var until = ParseInstant(request.Until, "until", errors);
         var sortBy = ParseName<HistorySortField>(request.SortBy, "sortBy", errors);
         var sortDirection = ParseName<SortDirection>(request.SortDirection, "sortDirection", errors);
         var statuses = (request.Status ?? [])
@@ -27,9 +33,8 @@ internal static class HistoryMappings
 
         return new PriceHistoryQuery
         {
-            StartDate = request.StartDate,
-            EndDate = request.EndDate,
-            TimeZone = request.TimeZone,
+            From = from,
+            Until = until,
             SupplierIds = request.SupplierIds,
             FromLocation = request.FromLocation,
             ToLocation = request.ToLocation,
@@ -55,6 +60,31 @@ internal static class HistoryMappings
         item.Status,
         item.Price,
         item.ResponseTimeMs);
+
+    /// <summary>
+    /// Parses an ISO 8601 date-time. Without an offset it is taken as UTC: the answer to a query must not depend
+    /// on the time zone of the machine the server runs on.
+    /// </summary>
+    /// <remarks>
+    /// One exact format rather than <c>DateTimeOffset.TryParse</c>, which would also take "12/01/2026" or a bare
+    /// "10:00" (meaning today): a value that is not clearly an instant is refused instead of being guessed.
+    /// </remarks>
+    private static DateTimeOffset? ParseInstant(string? value, string field, Dictionary<string, string[]> errors)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        if (DateTimeOffset.TryParseExact(
+            value.Trim(), InstantFormat, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var instant))
+        {
+            return instant;
+        }
+
+        errors[field] = [$"'{value}' is not a valid date-time. Use ISO 8601 with a time, for example 2026-12-01T00:00:00Z."];
+        return null;
+    }
 
     /// <summary>
     /// Parses an enum member by name, ignoring case. Only names are accepted: <c>Enum.TryParse</c> on its own would

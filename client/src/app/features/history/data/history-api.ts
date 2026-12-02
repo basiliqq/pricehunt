@@ -2,6 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
+import { addDays, fromIsoDate } from '../../../shared/util/dates';
 import { HistoryPage, HistoryQuery } from './history-models';
 
 @Injectable({ providedIn: 'root' })
@@ -9,17 +10,18 @@ export class HistoryApi {
   private readonly http = inject(HttpClient);
 
   getPage(query: HistoryQuery): Observable<HistoryPage> {
-    return this.http.get<HistoryPage>('/api/history', { params: toHttpParams(query, browserTimeZone()) });
+    return this.http.get<HistoryPage>('/api/history', { params: toHttpParams(query) });
   }
 }
 
 /**
  * Builds the query string. Filters that are not set are left out altogether, so the URL says only what was asked.
  *
- * The time zone travels with the dates: a "day" in the filter is the user's calendar day, and only the browser
- * knows which zone that is.
+ * The chosen days are sent as the instants at which they start and end. A "day" in the filter is the user's
+ * calendar day, and the browser is the one that knows when that day begins: the server only compares timestamps
+ * and needs no time-zone data of its own.
  */
-export function toHttpParams(query: HistoryQuery, timeZone: string): HttpParams {
+export function toHttpParams(query: HistoryQuery): HttpParams {
   let params = new HttpParams()
     .set('page', query.page)
     .set('pageSize', query.pageSize)
@@ -27,15 +29,12 @@ export function toHttpParams(query: HistoryQuery, timeZone: string): HttpParams 
     .set('sortDirection', query.sortDirection);
 
   if (query.startDate !== null) {
-    params = params.set('startDate', query.startDate);
+    params = params.set('from', fromIsoDate(query.startDate).toISOString());
   }
 
   if (query.endDate !== null) {
-    params = params.set('endDate', query.endDate);
-  }
-
-  if (query.startDate !== null || query.endDate !== null) {
-    params = params.set('timeZone', timeZone);
+    // The end date is included in full, so the period runs up to the first moment of the day after it.
+    params = params.set('until', addDays(fromIsoDate(query.endDate), 1).toISOString());
   }
 
   for (const supplierId of query.supplierIds) {
@@ -55,8 +54,4 @@ export function toHttpParams(query: HistoryQuery, timeZone: string): HttpParams 
   }
 
   return params;
-}
-
-function browserTimeZone(): string {
-  return Intl.DateTimeFormat().resolvedOptions().timeZone;
 }

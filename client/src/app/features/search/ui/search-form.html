@@ -42,12 +42,24 @@
   <mat-form-field>
     <mat-label>From date – To date</mat-label>
     <mat-date-range-input [rangePicker]="picker" [min]="today" formGroupName="dates">
-      <input matStartDate formControlName="start" placeholder="From date" aria-label="From date" />
-      <input matEndDate formControlName="end" placeholder="To date" aria-label="To date" />
+      <input
+        matStartDate
+        formControlName="start"
+        placeholder="From date"
+        aria-label="From date"
+        (dateInput)="revalidate(dates.end)"
+      />
+      <input
+        matEndDate
+        formControlName="end"
+        placeholder="To date"
+        aria-label="To date"
+        (dateInput)="revalidate(dates.start)"
+      />
     </mat-date-range-input>
     <mat-datepicker-toggle matIconSuffix [for]="picker" />
     <mat-date-range-picker #picker />
-    <mat-error>Choose both dates, starting today or later</mat-error>
+    <mat-error>{{ dateError() }}</mat-error>
   </mat-form-field>
 
   <app-supplier-select [control]="form.controls.supplierIds" [suppliers]="suppliers()" />

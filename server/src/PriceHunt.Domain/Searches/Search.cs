@@ -101,7 +101,9 @@ public sealed class Search
     public SupplierResponse RecordQuote(Supplier supplier, decimal price, TimeSpan responseTime, DateTimeOffset respondedAt)
     {
         ArgumentNullException.ThrowIfNull(supplier);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(price);
+
+        // Checked as it will be stored: an amount that rounds to nothing is not a price either.
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(SupplierResponse.RoundPrice(price), nameof(price));
 
         return Record(supplier, SupplierResponse.Succeeded(Id, supplier, price, responseTime, respondedAt));
     }

@@ -6,7 +6,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
 
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <!-- Pinned rather than "latest": a newer SDK ships newer analyzers, and with warnings as errors
+         their new rules could fail this build on a machine that has only that SDK. -->
+    <AnalysisLevel>10.0-recommended</AnalysisLevel>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <!-- A NuGet advisory published after submission must not break the build on someone else's machine. -->
     <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>

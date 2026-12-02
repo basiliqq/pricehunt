@@ -188,10 +188,17 @@ test.describe('price history', () => {
     expect(cheapestPage).toHaveLength(10);
 
     // Next page: later rows, and none cheaper than anything on the first page.
+    // The paginator label changes at once, while the first page stays on screen until the server has answered,
+    // and its rows are sorted as well. So the rows are read only once the table shows what the server sent.
+    const answer = page.waitForResponse((response) => isHistoryPage(response.url(), 2));
     await page.getByRole('button', { name: 'Next page' }).click();
+    const secondPage = (await (await answer).json()) as { items: { price: number | null }[] };
     await expect(range).toContainText('11 – 20 of');
-    await expect.poll(async () => isSorted(await readPrices(page))).toBe(true);
-    for (const price of numbers(await readPrices(page))) {
+    await expect.poll(() => readPrices(page)).toEqual(secondPage.items.map((item) => item.price));
+
+    const laterPrices = await readPrices(page);
+    expect(isSorted(laterPrices)).toBe(true);
+    for (const price of numbers(laterPrices)) {
       expect(price).toBeGreaterThanOrEqual(Math.max(...cheapestPage));
     }
 
@@ -217,6 +224,31 @@ test.describe('price history', () => {
     await expect(rows.locator('.mat-column-supplier').filter({ hasNotText: SILENT_SUPPLIER })).toHaveCount(0);
     await expectOnlyRoute(rows, ORIGIN);
   });
+
+  test('the date filter means the days of the person looking at the screen', async ({ page }) => {
+    const today = new Date();
+    const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+    const startDate = page.getByRole('textbox', { name: 'Start date', exact: true });
+    const endDate = page.getByRole('textbox', { name: 'End date', exact: true });
+    const rows = page.getByTestId('history-row');
+
+    await page.goto('/history');
+    await page.getByLabel('From location').fill(ORIGIN);
+    await expectOnlyRoute(rows, ORIGIN);
+
+    // Everything this run searched for happened today, whatever the date is in UTC or on the server...
+    const filtered = page.waitForResponse((response) => hasPeriod(response.url()));
+    await startDate.fill(written(today));
+    await endDate.fill(written(today));
+    expect((await filtered).ok()).toBe(true);
+    await expectOnlyRoute(rows, ORIGIN);
+
+    // ...and none of it yesterday.
+    await startDate.fill(written(yesterday));
+    await endDate.fill(written(yesterday));
+    await expect(rows).toHaveCount(0);
+    await expect(page.getByText('Nothing matches these filters yet')).toBeVisible();
+  });
 });
 
 /**
@@ -225,6 +257,27 @@ test.describe('price history', () => {
  */
 async function openSelect(page: Page, label: string): Promise<void> {
   await page.locator('mat-form-field', { has: page.getByRole('combobox', { name: label }) }).click();
+}
+
+/** Whether a URL asks the API for the given page of the history. */
+function isHistoryPage(url: string, pageNumber: number): boolean {
+  const { pathname, searchParams } = new URL(url);
+
+  return pathname === '/api/history' && searchParams.get('page') === String(pageNumber);
+}
+
+/** Whether a URL asks the API for the history of a period with both a start and an end. */
+function hasPeriod(url: string): boolean {
+  const { pathname, searchParams } = new URL(url);
+
+  return pathname === '/api/history' && searchParams.has('from') && searchParams.has('until');
+}
+
+/** A date as a person types it into a date field, for example "2 Dec 2026". */
+function written(date: Date): string {
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  return `${date.getDate()} ${months[date.getMonth()]} ${date.getFullYear()}`;
 }
 
 /** Waits until the table shows rows of the given route only, that is, until the filter has been applied. */

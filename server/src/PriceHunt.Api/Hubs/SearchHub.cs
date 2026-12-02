@@ -14,7 +14,7 @@ namespace PriceHunt.Api.Hubs;
 /// connection drops, SignalR cancels the token passed to <see cref="Search"/>; from there it flows through the
 /// application service into every supplier call that is still running.
 /// </remarks>
-internal sealed class SearchHub(IPriceSearchService searchService) : Hub
+internal sealed class SearchHub(IPriceSearchService searchService, SearchesInFlight searchesInFlight) : Hub
 {
     public const string Route = "/hubs/search";
 
@@ -44,7 +44,7 @@ internal sealed class SearchHub(IPriceSearchService searchService) : Hub
 
             activeSearch.ReplaceWith(cancellation);
 
-            return StreamAsync(events, activeSearch, cancellation);
+            return StreamAsync(events, activeSearch, cancellation, searchesInFlight);
         }
         catch
         {
@@ -56,8 +56,13 @@ internal sealed class SearchHub(IPriceSearchService searchService) : Hub
     private static async IAsyncEnumerable<SearchEventDto> StreamAsync(
         IAsyncEnumerable<SearchEvent> events,
         ActiveSearch activeSearch,
-        CancellationTokenSource cancellation)
+        CancellationTokenSource cancellation,
+        SearchesInFlight searchesInFlight)
     {
+        // In flight until the stream has completed, which is after the search has been stored:
+        // a graceful shutdown waits for exactly that.
+        searchesInFlight.Enter();
+
         try
         {
             await foreach (var searchEvent in events)
@@ -68,6 +73,7 @@ internal sealed class SearchHub(IPriceSearchService searchService) : Hub
         finally
         {
             activeSearch.Release(cancellation);
+            searchesInFlight.Exit();
         }
     }
 }

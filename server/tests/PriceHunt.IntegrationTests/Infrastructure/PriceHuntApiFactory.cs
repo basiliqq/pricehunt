@@ -33,6 +33,9 @@ internal sealed class PriceHuntApiFactory : WebApplicationFactory<Program>
     /// <summary>Long enough that no test reaches it by accident; tests about the deadline shorten it.</summary>
     public TimeSpan MaxDuration { get; init; } = TimeSpan.FromSeconds(30);
 
+    /// <summary>Replaces the SQLite repository, for the tests that need to control when a search is written.</summary>
+    public ISearchRepository? Repository { get; init; }
+
     /// <summary>A SignalR client talking real WebSockets to the in-memory server: no ports, no network.</summary>
     public async Task<HubConnection> ConnectAsync(CancellationToken cancellationToken)
     {
@@ -106,6 +109,12 @@ internal sealed class PriceHuntApiFactory : WebApplicationFactory<Program>
             services.AddSingleton<ISupplierClient>(Charlie);
 
             services.Configure<SearchOptions>(options => options.MaxDuration = MaxDuration);
+
+            if (Repository is not null)
+            {
+                services.RemoveAll<ISearchRepository>();
+                services.AddSingleton(Repository);
+            }
         });
     }
 }

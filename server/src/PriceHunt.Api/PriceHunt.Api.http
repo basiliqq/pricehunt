@@ -6,17 +6,21 @@ GET {{host}}/api/suppliers
 ### History: first page, newest first
 GET {{host}}/api/history
 
-### History: one day in the user's time zone, two suppliers, cheapest first
-GET {{host}}/api/history?startDate=2026-12-01&endDate=2026-12-06&timeZone=Asia/Jerusalem&supplierIds=atlas-freight&supplierIds=delta-maritime&status=succeeded&sortBy=price&sortDirection=asc&page=1&pageSize=10
+### History: 1 to 6 December as someone in Israel (UTC+2) sees those days, two suppliers, cheapest first.
+### "from" is included, "until" is not, so the last day is covered in full. A "+" in an offset must be written as %2B.
+GET {{host}}/api/history?from=2026-12-01T00:00:00%2B02:00&until=2026-12-07T00:00:00%2B02:00&supplierIds=atlas-freight&supplierIds=delta-maritime&status=succeeded&sortBy=price&sortDirection=asc&page=1&pageSize=10
 
-### History: filtered by route (case-insensitive "contains")
+### History: the same period written in UTC
+GET {{host}}/api/history?from=2026-11-30T22:00:00Z&until=2026-12-06T22:00:00Z
+
+### History: filtered by route ("contains", ignoring the case of the letters A to Z)
 GET {{host}}/api/history?fromLocation=shang&toLocation=rotter
 
 ### History: suppliers that failed or never answered
 GET {{host}}/api/history?status=failed&status=timedOut&sortBy=supplier&sortDirection=asc
 
 ### History: validation error (400 problem details)
-GET {{host}}/api/history?pageSize=1000&startDate=2026-12-06&endDate=2026-12-01
+GET {{host}}/api/history?pageSize=1000&from=2026-12-06T00:00:00Z&until=2026-12-01T00:00:00Z
 
 ### Health
 GET {{host}}/health

@@ -10,6 +10,17 @@ export function toIsoDate(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
+/**
+ * The local midnight that starts a day written as yyyy-MM-dd: the inverse of `toIsoDate`.
+ * `new Date('2026-12-01')` would not do: a date-only string is read as midnight in UTC, which is another moment
+ * everywhere else. Where clocks jump over midnight, the day starts at the first moment that exists.
+ */
+export function fromIsoDate(isoDate: string): Date {
+  const [year = NaN, month = NaN, day = NaN] = isoDate.split('-').map(Number);
+
+  return new Date(year, month - 1, day);
+}
+
 /** Midnight at the start of the current local day. */
 export function startOfToday(): Date {
   const now = new Date();

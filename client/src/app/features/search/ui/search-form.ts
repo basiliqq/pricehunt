@@ -68,6 +68,8 @@ export class SearchForm {
     supplierIds: this.formBuilder.control<string[]>([], Validators.required),
   });
 
+  protected readonly dates = this.form.controls.dates.controls;
+
   protected readonly fromSuggestions = this.suggestionsFor(this.form.controls.fromLocation);
   protected readonly toSuggestions = this.suggestionsFor(this.form.controls.toLocation);
 
@@ -86,6 +88,33 @@ export class SearchForm {
     this.form.controls.fromLocation.valueChanges
       .pipe(takeUntilDestroyed())
       .subscribe(() => this.form.controls.toLocation.updateValueAndValidity());
+  }
+
+  /**
+   * Each end of the range is validated against the other ("the start must not be after the end"), but Material
+   * re-checks only the end that was typed into. Without this, typing a later start and then a later end left
+   * the start marked invalid although the range had become correct.
+   *
+   * Called from `(dateInput)`, not from `valueChanges`: the control's value changes before the date picker has
+   * stored the new date, and the other end's validator compares against what the picker has stored.
+   */
+  protected revalidate(otherEnd: FormControl<Date | null>): void {
+    otherEnd.updateValueAndValidity();
+  }
+
+  /** The one message under the dates: the most specific thing that is wrong with them. */
+  protected dateError(): string {
+    const { start, end } = this.dates;
+
+    if (start.hasError('matStartDateInvalid') || end.hasError('matEndDateInvalid')) {
+      return 'The end date must not be earlier than the start date';
+    }
+
+    if (start.hasError('matDatepickerMin') || end.hasError('matDatepickerMin')) {
+      return 'Choose dates starting today or later';
+    }
+
+    return 'Enter both dates';
   }
 
   protected submit(): void {

@@ -98,23 +98,39 @@ public sealed class HistoryEndpointTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Filters_by_date_range_including_the_whole_end_day()
+    public async Task Filters_by_a_period_that_includes_its_start_and_excludes_its_end()
     {
-        var page = await GetAsync("/api/history?startDate=2026-12-01&endDate=2026-12-02");
+        // Exactly the instants of the oldest response (Atlas, 10:00:00.800 on the 1st)
+        // and of the newest one (Charlie, 08:00:04.999 on the 3rd).
+        var page = await GetAsync("/api/history?from=2026-12-01T10:00:00.800Z&until=2026-12-03T08:00:04.999Z");
 
         Assert.Equal(5, page.TotalCount);
+        Assert.Contains(page.Items, item => item.Date == new DateTimeOffset(2026, 12, 1, 10, 0, 0, 800, TimeSpan.Zero));
         Assert.DoesNotContain(page.Items, item => item.FromLocation == "antwerp");
     }
 
     [Fact]
-    public async Task Interprets_dates_in_the_callers_time_zone()
+    public async Task Filters_by_a_period_open_at_either_end()
     {
-        // 3 December in UTC holds only the third search...
-        var utc = await GetAsync("/api/history?startDate=2026-12-03&endDate=2026-12-03");
+        var since = await GetAsync("/api/history?from=2026-12-02T00:00:00Z");
+        Assert.Equal(["antwerp", "Ningbo", "Ningbo"], since.Items.Select(item => item.FromLocation));
+
+        var before = await GetAsync("/api/history?until=2026-12-02T00:00:00Z");
+        Assert.Equal(["Shanghai", "Shanghai", "Shanghai"], before.Items.Select(item => item.FromLocation));
+    }
+
+    [Fact]
+    public async Task Reads_the_offset_of_an_instant_and_takes_one_without_an_offset_as_utc()
+    {
+        // 3 December in UTC holds only the third search, whether the "Z" is written or not...
+        var utc = await GetAsync("/api/history?from=2026-12-03T00:00:00Z&until=2026-12-04T00:00:00Z");
         Assert.Equal(1, utc.TotalCount);
 
+        var withoutOffset = await GetAsync("/api/history?from=2026-12-03T00:00:00&until=2026-12-04T00:00:00");
+        Assert.Equal(1, withoutOffset.TotalCount);
+
         // ...but in Tokyo (UTC+9) 3 December began at 15:00 UTC on the 2nd, which also covers the search made at 23:30 UTC.
-        var tokyo = await GetAsync("/api/history?startDate=2026-12-03&endDate=2026-12-03&timeZone=Asia/Tokyo");
+        var tokyo = await GetAsync("/api/history?from=2026-12-03T00:00:00%2B09:00&until=2026-12-04T00:00:00%2B09:00");
         Assert.Equal(3, tokyo.TotalCount);
     }
 
@@ -219,7 +235,8 @@ public sealed class HistoryEndpointTests : IAsyncLifetime
     public async Task Rejects_invalid_parameters_with_a_validation_problem()
     {
         var response = await _client.GetAsync(
-            "/api/history?pageSize=1000&startDate=2026-12-06&endDate=2026-12-01&timeZone=Nowhere/Land",
+            "/api/history?pageSize=1000&from=2026-12-06T00:00:00Z&until=2026-12-01T00:00:00Z&fromLocation="
+                + new string('x', Search.MaxLocationLength + 1),
             TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -228,13 +245,30 @@ public sealed class HistoryEndpointTests : IAsyncLifetime
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
         var errors = problem.GetProperty("errors");
         Assert.True(errors.TryGetProperty("pageSize", out _));
-        Assert.True(errors.TryGetProperty("endDate", out _));
-        Assert.True(errors.TryGetProperty("timeZone", out _));
+        Assert.True(errors.TryGetProperty("until", out _));
+        Assert.True(errors.TryGetProperty("fromLocation", out _));
+    }
+
+    [Fact]
+    public async Task Names_every_parameter_it_could_not_read()
+    {
+        // A day without a time is not an instant: the caller has to say when that day starts for them.
+        var response = await _client.GetAsync(
+            "/api/history?from=yesterday&until=2026-12-01&sortBy=colour&status=maybe",
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
+        var errors = problem.GetProperty("errors");
+        Assert.Equal(["from", "sortBy", "status", "until"], errors.EnumerateObject().Select(error => error.Name).Order());
     }
 
     [Theory]
     [InlineData("page=abc")]
-    [InlineData("startDate=yesterday")]
+    [InlineData("from=yesterday")]
+    [InlineData("until=12/01/2026")]
+    [InlineData("from=2026-12-01T00:00:00+02:00")] // an unencoded "+" reaches the server as a space
     [InlineData("sortBy=colour")]
     [InlineData("status=maybe")]
     public async Task Rejects_parameters_of_the_wrong_type_with_a_problem(string query)

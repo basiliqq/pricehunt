@@ -54,6 +54,18 @@ public sealed class SearchTests
         Assert.False(search.IsAwaitingSuppliers);
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(0.004)] // rounds to nothing
+    public void Rejects_an_amount_that_is_not_a_price(double amount)
+    {
+        var search = Start(Atlas);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => search.RecordQuote(Atlas, (decimal)amount, TimeSpan.Zero, StartedAt));
+        Assert.True(search.IsAwaitingSuppliers);
+    }
+
     [Fact]
     public void Records_a_failure_without_a_price()
     {

@@ -10,10 +10,6 @@ internal sealed class PriceHistoryService(IPriceHistoryReader reader) : IPriceHi
     public const int MaxPageSize = 100;
     public const int MaxPage = 100_000;
 
-    // Keeps date arithmetic away from the edges of what DateTimeOffset can represent.
-    private static readonly DateOnly EarliestDate = new(1970, 1, 1);
-    private static readonly DateOnly LatestDate = new(2999, 12, 31);
-
     public Task<PagedResult<PriceHistoryItem>> GetAsync(PriceHistoryQuery query, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
@@ -37,24 +33,21 @@ internal sealed class PriceHistoryService(IPriceHistoryReader reader) : IPriceHi
             errors.Add("pageSize", $"Page size must be between 1 and {MaxPageSize}.");
         }
 
-        ValidateDate(query.StartDate, "startDate", "Start date", errors);
-        ValidateDate(query.EndDate, "endDate", "End date", errors);
-        if (query.StartDate > query.EndDate)
+        // The period arrives as two instants. Which instants a calendar day covers is decided by whoever knows
+        // the user's time zone: the caller. An empty period (both ends equal) is allowed and simply matches nothing.
+        if (query.Until < query.From)
         {
-            errors.Add("endDate", "End date must not be earlier than the start date.");
+            errors.Add("until", "The period must not end before it starts.");
         }
 
-        var zone = ResolveTimeZone(query.TimeZone, errors);
         var fromLocation = NormalizeLocation(query.FromLocation, "fromLocation", "From location", errors);
         var toLocation = NormalizeLocation(query.ToLocation, "toLocation", "To location", errors);
 
         errors.ThrowIfAny();
 
-        var (from, until) = LocalDays.ToInterval(query.StartDate, query.EndDate, zone);
-
         return new PriceHistoryFilter(
-            from,
-            until,
+            query.From,
+            query.Until,
             SupplierIds: [.. (query.SupplierIds ?? []).Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal)],
             fromLocation,
             toLocation,
@@ -63,30 +56,6 @@ internal sealed class PriceHistoryService(IPriceHistoryReader reader) : IPriceHi
             query.SortDirection ?? SortDirection.Desc,
             page,
             pageSize);
-    }
-
-    private static void ValidateDate(DateOnly? date, string field, string label, ValidationErrors errors)
-    {
-        if (date < EarliestDate || date > LatestDate)
-        {
-            errors.Add(field, $"{label} must be between {EarliestDate:yyyy-MM-dd} and {LatestDate:yyyy-MM-dd}.");
-        }
-    }
-
-    private static TimeZoneInfo ResolveTimeZone(string? timeZoneId, ValidationErrors errors)
-    {
-        if (string.IsNullOrWhiteSpace(timeZoneId))
-        {
-            return TimeZoneInfo.Utc;
-        }
-
-        if (TimeZoneInfo.TryFindSystemTimeZoneById(timeZoneId.Trim(), out var zone))
-        {
-            return zone;
-        }
-
-        errors.Add("timeZone", $"Unknown time zone '{timeZoneId}'. Use an IANA id such as 'Europe/Kyiv'.");
-        return TimeZoneInfo.Utc;
     }
 
     private static string? NormalizeLocation(string? value, string field, string label, ValidationErrors errors)

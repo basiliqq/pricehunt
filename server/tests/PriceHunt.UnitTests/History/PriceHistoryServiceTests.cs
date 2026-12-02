@@ -31,19 +31,30 @@ public sealed class PriceHistoryServiceTests
     }
 
     [Fact]
-    public async Task Dates_are_interpreted_in_the_requested_time_zone()
+    public async Task Passes_the_period_on_exactly_as_it_was_asked_for()
     {
-        var query = new PriceHistoryQuery
-        {
-            StartDate = new DateOnly(2026, 7, 1),
-            EndDate = new DateOnly(2026, 7, 1),
-            TimeZone = "Asia/Tokyo", // UTC+9, no daylight saving
-        };
+        // 1 July as someone in Tokyo (UTC+9) sees it.
+        var from = new DateTimeOffset(2026, 7, 1, 0, 0, 0, TimeSpan.FromHours(9));
+        var until = new DateTimeOffset(2026, 7, 2, 0, 0, 0, TimeSpan.FromHours(9));
 
-        await _service.GetAsync(query, TestContext.Current.CancellationToken);
+        await _service.GetAsync(new PriceHistoryQuery { From = from, Until = until }, TestContext.Current.CancellationToken);
 
         Assert.Equal(new DateTimeOffset(2026, 6, 30, 15, 0, 0, TimeSpan.Zero), _reader.Filter!.From);
         Assert.Equal(new DateTimeOffset(2026, 7, 1, 15, 0, 0, TimeSpan.Zero), _reader.Filter.Until);
+    }
+
+    [Fact]
+    public async Task A_period_may_be_open_at_either_end_or_empty()
+    {
+        var instant = new DateTimeOffset(2026, 7, 1, 0, 0, 0, TimeSpan.Zero);
+
+        await _service.GetAsync(new PriceHistoryQuery { Until = instant }, TestContext.Current.CancellationToken);
+        Assert.Null(_reader.Filter!.From);
+        Assert.Equal(instant, _reader.Filter.Until);
+
+        await _service.GetAsync(new PriceHistoryQuery { From = instant, Until = instant }, TestContext.Current.CancellationToken);
+        Assert.Equal(instant, _reader.Filter!.From);
+        Assert.Equal(instant, _reader.Filter.Until);
     }
 
     [Fact]
@@ -81,32 +92,35 @@ public sealed class PriceHistoryServiceTests
     }
 
     [Fact]
-    public async Task Rejects_a_range_that_ends_before_it_starts()
+    public async Task Rejects_a_period_that_ends_before_it_starts()
     {
-        var query = new PriceHistoryQuery { StartDate = new DateOnly(2026, 12, 5), EndDate = new DateOnly(2026, 12, 1) };
+        var query = new PriceHistoryQuery
+        {
+            From = new DateTimeOffset(2026, 12, 5, 0, 0, 0, TimeSpan.Zero),
+            Until = new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero),
+        };
 
         var exception = await Assert.ThrowsAsync<ValidationException>(
             () => _service.GetAsync(query, TestContext.Current.CancellationToken));
 
-        Assert.Contains("endDate", exception.Errors.Keys);
+        Assert.Contains("until", exception.Errors.Keys);
+        Assert.Null(_reader.Filter);
     }
 
     [Fact]
-    public async Task Rejects_an_unknown_time_zone()
+    public async Task Compares_the_ends_of_a_period_as_instants_not_as_clock_readings()
     {
+        // 01:00 at UTC+9 reads later on the clock than 00:30 at UTC, but happens eight and a half hours earlier.
+        var query = new PriceHistoryQuery
+        {
+            From = new DateTimeOffset(2026, 12, 1, 0, 30, 0, TimeSpan.Zero),
+            Until = new DateTimeOffset(2026, 12, 1, 1, 0, 0, TimeSpan.FromHours(9)),
+        };
+
         var exception = await Assert.ThrowsAsync<ValidationException>(
-            () => _service.GetAsync(new PriceHistoryQuery { TimeZone = "Mars/Olympus_Mons" }, TestContext.Current.CancellationToken));
+            () => _service.GetAsync(query, TestContext.Current.CancellationToken));
 
-        Assert.Contains("timeZone", exception.Errors.Keys);
-    }
-
-    [Fact]
-    public async Task Rejects_dates_outside_the_supported_range()
-    {
-        var exception = await Assert.ThrowsAsync<ValidationException>(
-            () => _service.GetAsync(new PriceHistoryQuery { EndDate = DateOnly.MaxValue }, TestContext.Current.CancellationToken));
-
-        Assert.Contains("endDate", exception.Errors.Keys);
+        Assert.Contains("until", exception.Errors.Keys);
     }
 
     private sealed class CapturingReader : IPriceHistoryReader

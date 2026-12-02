@@ -18,12 +18,15 @@ describe('describeHttpError', () => {
       status: 400,
       error: {
         title: 'One or more validation errors occurred.',
-        errors: { pageSize: ['Page size must be between 1 and 100.'], endDate: ['End date must not be earlier than the start date.'] },
+        errors: {
+          pageSize: ['Page size must be between 1 and 100.'],
+          until: ['The period must not end before it starts.'],
+        },
       },
     });
 
     expect(describeHttpError(error)).toBe(
-      'Page size must be between 1 and 100. End date must not be earlier than the start date.',
+      'Page size must be between 1 and 100. The period must not end before it starts.',
     );
   });
 

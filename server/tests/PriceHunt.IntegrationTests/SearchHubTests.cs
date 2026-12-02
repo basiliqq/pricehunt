@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.SignalR.Client;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using PriceHunt.Domain.Searches;
 using PriceHunt.IntegrationTests.Infrastructure;
 
@@ -169,6 +171,36 @@ public sealed class SearchHubTests : IAsyncDisposable
 
         await atlas.WhenCancelledAsync(ct);
         Assert.Equal(SearchStatus.Cancelled, (await _api.WaitForSearchAsync(_ => true, ct)).Status);
+    }
+
+    [Fact(Timeout = TestTimeoutMs)]
+    public async Task Stopping_the_host_waits_until_the_search_in_flight_has_been_stored()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var repository = new GatedSearchRepository();
+        await using var api = new PriceHuntApiFactory { Repository = repository };
+        await using var connection = await api.ConnectAsync(ct);
+        var stream = SearchStream.Start(connection, Request(), ct);
+        await stream.NextAsync("started");
+        (await api.Atlas.NextCallAsync(ct)).Answer(1000m);
+        await stream.NextAsync("quote");
+
+        // As Ctrl+C on the API does, while two suppliers have not answered yet.
+        var stopping = api.Services.GetRequiredService<IHost>().StopAsync(ct);
+
+        // The search is cut short and written with what it had...
+        var search = await repository.WriteStartedAsync(ct);
+        Assert.Equal(SearchStatus.Cancelled, search.Status);
+        Assert.Equal(["atlas"], search.Responses.Select(response => response.SupplierId));
+
+        // ...and the host does not finish stopping while that write is still in progress. Without the wait
+        // it stops within milliseconds, the process exits, and the search is lost.
+        await Task.WhenAny(stopping, Task.Delay(TimeSpan.FromMilliseconds(300), ct));
+        Assert.False(stopping.IsCompleted, "The host stopped before the search had been stored.");
+
+        repository.LetWriteFinish();
+        await stopping.WaitAsync(TestPatience.Limit, ct);
+        Assert.True(repository.WriteCompleted);
     }
 
     [Fact(Timeout = TestTimeoutMs)]

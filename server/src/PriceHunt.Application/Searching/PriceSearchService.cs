@@ -17,6 +17,7 @@ internal sealed partial class PriceSearchService(
     ILogger<PriceSearchService> logger) : IPriceSearchService
 {
     private const string UnexpectedSupplierError = "Unexpected supplier error.";
+    private const string InvalidPriceError = "The supplier returned an invalid price.";
 
     private readonly TimeSpan _maxDuration = options.Value.MaxDuration;
 
@@ -82,7 +83,9 @@ internal sealed partial class PriceSearchService(
                         yield return new SupplierFailed(search.Id, outcome.Supplier, outcome.Error!, outcome.ResponseTime);
                         break;
 
-                    // OutcomeKind.NoResponse: the call was cut short by the deadline or by the caller. Nothing to report.
+                    case OutcomeKind.NoResponse:
+                        // The call was cut short by the deadline or by the caller. Nothing to report.
+                        break;
                 }
             }
 
@@ -154,8 +157,19 @@ internal sealed partial class PriceSearchService(
 
             // WaitAsync makes the deadline binding even for an adapter that ignores its token.
             var quote = await pending.WaitAsync(cancellationToken);
+            var responseTime = timeProvider.GetElapsedTime(started);
 
-            return SupplierOutcome.Quote(client.Supplier, quote.Price, timeProvider.GetElapsedTime(started));
+            // An adapter's data is trusted no more than its availability. The price is rounded here, once, so that
+            // the amount streamed to the client is the amount that gets stored; an answer that is not a usable
+            // price is that supplier's failure, like an exception would be.
+            var price = SupplierResponse.RoundPrice(quote.Price);
+            if (price <= 0)
+            {
+                LogInvalidPrice(logger, client.Supplier.Id, quote.Price);
+                return SupplierOutcome.Failure(client.Supplier, InvalidPriceError, responseTime);
+            }
+
+            return SupplierOutcome.Quote(client.Supplier, price, responseTime);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -168,13 +182,20 @@ internal sealed partial class PriceSearchService(
 
             return SupplierOutcome.NoResponse(client.Supplier);
         }
+        catch (SupplierException exception) when (!string.IsNullOrWhiteSpace(exception.Message))
+        {
+            // A failure the adapter reported on purpose: its message is meant for the user, and it is an expected
+            // event, so it is logged as one line without a stack trace.
+            LogSupplierFailed(logger, client.Supplier.Id, exception.Message);
+
+            return SupplierOutcome.Failure(client.Supplier, exception.Message, timeProvider.GetElapsedTime(started));
+        }
         catch (Exception exception)
         {
-            LogSupplierFailed(logger, exception, client.Supplier.Id);
+            // Anything else is a defect in the adapter. The details go to the log, never to the user.
+            LogSupplierFaulted(logger, exception, client.Supplier.Id);
 
-            // Only messages an adapter raised deliberately are shown to the user.
-            var reason = exception is SupplierException ? exception.Message : UnexpectedSupplierError;
-            return SupplierOutcome.Failure(client.Supplier, reason, timeProvider.GetElapsedTime(started));
+            return SupplierOutcome.Failure(client.Supplier, UnexpectedSupplierError, timeProvider.GetElapsedTime(started));
         }
     }
 
@@ -202,11 +223,17 @@ internal sealed partial class PriceSearchService(
         Message = "Search {SearchId} finished as {Status}: {RespondedCount} of {SupplierCount} supplier(s) responded in {DurationMs} ms")]
     private static partial void LogSearchFinished(ILogger logger, Guid searchId, SearchStatus status, int respondedCount, int supplierCount, int durationMs);
 
-    [LoggerMessage(EventId = 3, Level = LogLevel.Warning, Message = "Supplier {SupplierId} failed")]
-    private static partial void LogSupplierFailed(ILogger logger, Exception exception, string supplierId);
+    [LoggerMessage(EventId = 3, Level = LogLevel.Warning, Message = "Supplier {SupplierId} failed: {Reason}")]
+    private static partial void LogSupplierFailed(ILogger logger, string supplierId, string reason);
 
     [LoggerMessage(EventId = 4, Level = LogLevel.Error, Message = "Search {SearchId} could not be saved")]
     private static partial void LogSearchNotSaved(ILogger logger, Exception exception, Guid searchId);
+
+    [LoggerMessage(EventId = 5, Level = LogLevel.Error, Message = "Supplier {SupplierId} failed unexpectedly")]
+    private static partial void LogSupplierFaulted(ILogger logger, Exception exception, string supplierId);
+
+    [LoggerMessage(EventId = 6, Level = LogLevel.Warning, Message = "Supplier {SupplierId} returned an invalid price: {Price}")]
+    private static partial void LogInvalidPrice(ILogger logger, string supplierId, decimal price);
 
     private enum OutcomeKind
     {

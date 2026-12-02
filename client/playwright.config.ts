@@ -6,6 +6,9 @@ const API_URL = 'http://localhost:5080';
 const APP_URL = 'http://localhost:4200';
 
 // A throw-away database for the API this run starts, so the tests neither depend on development data nor add to it.
+// That holds only when this run starts the API itself. Outside CI an API already listening on port 5080 is reused
+// (`reuseExistingServer` below), and the tests then write to whatever database that API was started with:
+// stop it first for a clean run.
 const databaseFile = join(tmpdir(), `pricehunt-e2e-${Date.now()}.db`);
 
 /**

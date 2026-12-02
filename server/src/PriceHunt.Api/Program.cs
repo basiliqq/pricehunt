@@ -20,6 +20,10 @@ builder.Services
     .AddSignalR(options => options.AddFilter<ValidationHubFilter>())
     .AddJsonProtocol(options => ApiJson.Configure(options.PayloadSerializerOptions));
 
+// On shutdown SignalR cancels the running searches without waiting for them; this waits until they are stored.
+builder.Services.AddSingleton<SearchesInFlight>();
+builder.Services.AddHostedService<SearchDrainService>();
+
 builder.Services.ConfigureHttpJsonOptions(options => ApiJson.Configure(options.SerializerOptions));
 
 builder.Services.AddProblemDetails();

@@ -55,9 +55,12 @@ public sealed class SupplierResponse
 
     public string? Error { get; private set; }
 
+    /// <summary>Rounds an amount to the precision prices are recorded with.</summary>
+    public static decimal RoundPrice(decimal amount) => Math.Round(amount, PriceScale, MidpointRounding.AwayFromZero);
+
     internal static SupplierResponse Succeeded(Guid searchId, Supplier supplier, decimal price, TimeSpan responseTime, DateTimeOffset respondedAt) =>
         new(searchId, supplier.Id, supplier.Name, SupplierResponseStatus.Succeeded,
-            Math.Round(price, PriceScale, MidpointRounding.AwayFromZero), ToMilliseconds(responseTime), respondedAt, error: null);
+            RoundPrice(price), ToMilliseconds(responseTime), respondedAt, error: null);
 
     internal static SupplierResponse Failed(Guid searchId, Supplier supplier, string error, TimeSpan responseTime, DateTimeOffset respondedAt) =>
         new(searchId, supplier.Id, supplier.Name, SupplierResponseStatus.Failed,

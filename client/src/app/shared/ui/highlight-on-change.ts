@@ -7,7 +7,8 @@ const FALLBACK_TINT = 'rgba(103, 80, 164, 0.18)';
 
 /**
  * Briefly tints an element when the bound value changes, to draw the eye to what has just arrived.
- * It does nothing on first render: a row that starts out with a value is not news.
+ * It does nothing on first render: a row that starts out with a value is not news. Nor does it when the value
+ * becomes `null` or `undefined`: something being cleared is not an arrival.
  *
  * Done with the Web Animations API on purpose. A CSS keyframe animation restarts whenever its element is
  * moved in the DOM, so re-ordering the list would make rows flash again for no reason.
@@ -21,14 +22,14 @@ export class HighlightOnChange {
 
   constructor() {
     effect(() => {
-      this.value();
+      const value = this.value();
 
       if (!this.initialised) {
         this.initialised = true;
         return;
       }
 
-      if (prefersReducedMotion()) {
+      if (value === null || value === undefined || prefersReducedMotion()) {
         return;
       }
 
