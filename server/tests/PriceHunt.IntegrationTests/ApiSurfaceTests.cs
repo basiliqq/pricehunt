@@ -43,7 +43,14 @@ public sealed class ApiSurfaceTests : IAsyncDisposable
 
         var paths = document.GetProperty("paths");
         Assert.True(paths.TryGetProperty("/api/suppliers", out _));
-        Assert.True(paths.TryGetProperty("/api/history", out _));
+        Assert.True(paths.TryGetProperty("/api/history", out var history));
+
+        // The parameters are documented under the names a client writes in the query string.
+        var parameters = history.GetProperty("get").GetProperty("parameters").EnumerateArray()
+            .Select(parameter => parameter.GetProperty("name").GetString());
+        Assert.Equal(
+            ["from", "fromLocation", "page", "pageSize", "sortBy", "sortDirection", "status", "supplierIds", "toLocation", "until"],
+            parameters.Order());
     }
 
     [Fact]

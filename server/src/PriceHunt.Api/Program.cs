@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.SignalR;
-using PriceHunt.Api.Endpoints;
 using PriceHunt.Api.ErrorHandling;
 using PriceHunt.Api.Hubs;
 using PriceHunt.Api.Serialization;
@@ -24,14 +23,21 @@ builder.Services
 builder.Services.AddSingleton<SearchesInFlight>();
 builder.Services.AddHostedService<SearchDrainService>();
 
+builder.Services
+    .AddControllers(options =>
+    {
+        // "page=abc" is reported under the parameter's own name, so the message only has to quote the value.
+        // The built-in text names the C# property instead: "The value 'abc' is not valid for Page."
+        options.ModelBindingMessageProvider.SetAttemptedValueIsInvalidAccessor((value, _) => $"'{value}' is not a valid value.");
+    })
+    .AddJsonOptions(options => ApiJson.Configure(options.JsonSerializerOptions));
+
+// The controllers' responses are written with the MVC options above. The OpenAPI document and the problem
+// details written by the exception handler read these options instead, so both get the same settings.
 builder.Services.ConfigureHttpJsonOptions(options => ApiJson.Configure(options.SerializerOptions));
 
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
-
-// Binding failures (for example "page=abc") are thrown in every environment, so the exception handler
-// can always answer with the same problem-details shape.
-builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
 
 builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks();
@@ -50,11 +56,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.MapHealthChecks("/health");
-
-app.MapGroup("/api")
-    .MapSupplierEndpoints()
-    .MapHistoryEndpoints();
-
+app.MapControllers();
 app.MapHub<SearchHub>(SearchHub.Route);
 
 await app.RunAsync();

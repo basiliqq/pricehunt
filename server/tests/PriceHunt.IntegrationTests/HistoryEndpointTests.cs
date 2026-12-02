@@ -264,6 +264,42 @@ public sealed class HistoryEndpointTests : IAsyncLifetime
         Assert.Equal(["from", "sortBy", "status", "until"], errors.EnumerateObject().Select(error => error.Name).Order());
     }
 
+    [Fact]
+    public async Task Reports_a_number_it_could_not_read_under_the_name_of_its_parameter()
+    {
+        var response = await _client.GetAsync("/api/history?page=abc&pageSize=ten", TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
+        var errors = problem.GetProperty("errors");
+        Assert.Equal(["page", "pageSize"], errors.EnumerateObject().Select(error => error.Name).Order());
+        Assert.Equal("'ten' is not a valid value.", errors.GetProperty("pageSize")[0].GetString());
+    }
+
+    [Fact]
+    public async Task Treats_a_parameter_left_blank_as_not_given()
+    {
+        var page = await GetAsync(
+            "/api/history?from=&until=&supplierIds=&fromLocation=&toLocation=&status=&page=&pageSize=&sortBy=&sortDirection=");
+
+        Assert.Equal(6, page.TotalCount);
+        Assert.Equal(1, page.Page);
+        Assert.Equal(20, page.PageSize);
+    }
+
+    [Fact]
+    public async Task Ignores_parameters_it_does_not_know()
+    {
+        // "request" is what the action calls its parameter; model binding must not take it for a prefix.
+        var page = await GetAsync("/api/history?utm_source=mail&request=x&request.pageSize=3&pageSize=2");
+
+        Assert.Equal(2, page.PageSize);
+        Assert.Equal(2, page.Items.Count);
+        Assert.Equal(6, page.TotalCount);
+    }
+
     [Theory]
     [InlineData("page=abc")]
     [InlineData("from=yesterday")]

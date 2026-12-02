@@ -75,7 +75,7 @@ flowchart LR
 
   subgraph api["PriceHunt.Api"]
     Hub["SearchHub (SignalR)"]
-    Rest["Minimal API endpoints"]
+    Rest["REST controllers"]
   end
 
   subgraph app["PriceHunt.Application"]
@@ -109,7 +109,7 @@ flowchart LR
 | `PriceHunt.Domain` | `Search` aggregate and `SupplierResponse`; the rules that must always hold | nothing |
 | `PriceHunt.Application` | The two use cases (`PriceSearchService`, `PriceHistoryService`), validation, and the ports they need | Domain |
 | `PriceHunt.Infrastructure` | Adapters behind the ports: EF Core + SQLite, the simulated suppliers | Application |
-| `PriceHunt.Api` | Composition root: SignalR hub, REST endpoints, wire contracts, mapping, error handling | Application, Infrastructure |
+| `PriceHunt.Api` | Composition root: SignalR hub, REST controllers, wire contracts, mapping, error handling | Application, Infrastructure |
 
 The dependency rule is enforced by project references, not by convention: the application layer cannot reference EF Core, SignalR or ASP.NET Core because those packages are simply not available to it. Each layer registers itself (`AddApplication`, `AddInfrastructure`), and `Program.cs` is the only place that knows about all of them.
 
@@ -340,6 +340,8 @@ The response is `{ "items": […], "page": 1, "pageSize": 20, "totalCount": 137 
 
 **Validation happens in one place per use case**, in the application layer, and both transports report it in their own way: REST as a `400` problem document, SignalR as a hub error with the same message. Reading the wire format (enum names and date-times in a query string) is the API layer's job and is reported through the same exception, so a caller sees one shape of error. Search validation runs eagerly, before the stream starts, because an iterator method executes nothing until it is enumerated.
 
+**The two REST endpoints are controllers.** `SuppliersController` and `HistoryController` are thin: an action reads the request, calls one application service and maps the result. Minimal APIs would serve two `GET` routes equally well, and the first version used them; I chose controllers for their familiar structure: one class per resource, attribute routing and the `[ApiController]` conventions. A value that cannot be bound, such as `page=abc`, is answered by the framework with the same kind of `400` problem document as a broken rule, and every query parameter states its wire name, so the OpenAPI document and a binding error say `pageSize`, as the JSON does, and not `PageSize`. The price is a second set of JSON options: MVC has its own, apart from the ones the OpenAPI document and the problem details use, and `Program.cs` configures both with the same method.
+
 **Stateless services are singletons; database contexts are short-lived.** A pooled `IDbContextFactory` hands out a context per operation, so no `DbContext` lives as long as a 6-second stream does.
 
 **Time is injected.** Everything uses `TimeProvider`, so the unit tests run the 6-second deadline in virtual time, with no sleeping, and durations are measured with the monotonic clock rather than by subtracting wall-clock times.
@@ -375,7 +377,7 @@ With more time, or for production:
 | Suite | Count | What it covers | Run |
 |---|---|---|---|
 | Server unit tests | 70 | The search pipeline in virtual time (ordering, failure isolation, an unusable price, deadline, cancellation, a supplier that ignores cancellation, a failing database), validation, the domain rules, the simulator | `dotnet test` in `server/` |
-| Server integration tests | 45 | The real application in memory with a real SignalR client over WebSockets and a real SQLite file: streaming, storing, deadline, closing the stream, losing the connection, a new search cancelling the old one, stopping the host in the middle of a search; every history filter, every sortable column, paging, validation | same command |
+| Server integration tests | 48 | The real application in memory with a real SignalR client over WebSockets and a real SQLite file: streaming, storing, deadline, closing the stream, losing the connection, a new search cancelling the old one, stopping the host in the middle of a search; every history filter, every sortable column, paging, validation | same command |
 | Client unit tests | 69 | The search reducer (ordering, progress, final states, stale events), the stores, the search form's dates, DOM node reuse and highlighting on re-ordering, the history query string | `npm test` in `client/` |
 | End-to-end tests | 8 | Both projects together in a real browser with real timings: prices appearing gradually and always in order, DOM nodes surviving re-ordering, completion, replacing and cancelling a search (cross-checked against what was stored), history filtering by route, supplier, outcome and date, sorting and paging | `npm run e2e` in `client/` |
 
@@ -389,5 +391,6 @@ AI tools are allowed for this assignment and I used one throughout: **Claude Cod
 - **Implementation.** The code of both projects, the EF Core migration, the tests, the Docker files and this README were written by the agent following that plan.
 - **Verification.** The agent ran the builds and the test suites, drove the application in a browser (live search, replacing and cancelling a search, history), checked the API logs for cancellation, and built and smoke-tested the Docker setup.
 - **Review.** Before submitting I had the finished solution reviewed by three independent reviewer agents, each in its own context and without seeing the others' findings or the author's notes, and a coordinating pass checked their findings against the code. I decided which findings to fix. The fixes and their tests were again written by the agent: a search in flight is now stored when the server is stopped, a supplier's unusable price fails only that supplier, the history period is computed by the browser instead of relying on the server's time-zone data, and typed dates in the search form validate correctly. All four test suites were run again after the fixes.
+- **Controllers.** The agent had written the two REST endpoints as Minimal APIs and, when I asked, recommended keeping them. I chose controllers. The agent rewrote the endpoints and ran the server tests and the end-to-end suite again.
 
 Documentation lookups were also done by the agent, against the current .NET, EF Core, Angular and Angular Material documentation.
