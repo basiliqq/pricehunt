@@ -1,5 +1,12 @@
 export type ResponseStatus = 'succeeded' | 'failed' | 'timedOut';
 
+/** What each outcome is called on screen, in the table and in the filter. */
+export const STATUS_LABELS: Record<ResponseStatus, string> = {
+  succeeded: 'Price received',
+  failed: 'Failed',
+  timedOut: 'No response',
+};
+
 export type HistorySortField = 'date' | 'route' | 'supplier' | 'price' | 'responseTime' | 'status';
 
 export type SortDirection = 'asc' | 'desc';
@@ -18,7 +25,7 @@ export interface HistoryItem {
   readonly responseTimeMs: number;
 }
 
-export interface HistoryPage {
+export interface HistoryResponse {
   readonly items: readonly HistoryItem[];
   readonly page: number;
   readonly pageSize: number;

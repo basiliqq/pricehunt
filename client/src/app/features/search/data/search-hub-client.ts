@@ -1,11 +1,5 @@
 import { Injectable } from '@angular/core';
-import {
-  HubConnection,
-  HubConnectionBuilder,
-  HubConnectionState,
-  ISubscription,
-  LogLevel,
-} from '@microsoft/signalr';
+import { HubConnection, HubConnectionBuilder, HubConnectionState, ISubscription, LogLevel } from '@microsoft/signalr';
 import { Observable } from 'rxjs';
 
 import { SearchCriteria, SearchEvent } from './search-models';
@@ -28,11 +22,10 @@ export class SearchHubClient {
 
   private connecting: Promise<void> | null = null;
 
-  /** Opens the connection ahead of the first search, so that search does not pay for the handshake. */
-  warmUp(): void {
-    this.connect().catch(() => {
-      // Not fatal here: the first search will try again and report the problem to the user.
-    });
+  constructor() {
+    // The connection is opened ahead of the first search, so that search does not pay for the handshake.
+    // A failure is not fatal here: the first search tries again and reports the problem to the user.
+    this.connect().catch(() => undefined);
   }
 
   search(criteria: SearchCriteria): Observable<SearchEvent> {

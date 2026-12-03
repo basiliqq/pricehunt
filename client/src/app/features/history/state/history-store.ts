@@ -1,92 +1,88 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
-import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { catchError, map, of, scan, switchMap, tap } from 'rxjs';
+import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
+import { Subscription } from 'rxjs';
 
 import { describeHttpError } from '../../../core/http/describe-http-error';
 import { HistoryApi } from '../data/history-api';
 import {
   HistoryFilters,
-  HistoryPage,
   HistoryPaging,
   HistoryQuery,
+  HistoryResponse,
   HistorySort,
   NO_FILTERS,
 } from '../data/history-models';
 
-const DEFAULT_SORT: HistorySort = { sortBy: 'date', sortDirection: 'desc' };
-const DEFAULT_PAGING: HistoryPaging = { page: 1, pageSize: 20 };
-
-interface Loaded {
-  readonly page: HistoryPage | null;
-  readonly error: string | null;
-}
+const FIRST_QUERY: HistoryQuery = { ...NO_FILTERS, sortBy: 'date', sortDirection: 'desc', page: 1, pageSize: 20 };
 
 /**
- * State of the history screen. Filters, sorting and paging are signals; together they form the query,
- * and every change of the query loads a page from the server. Nothing is sorted or paged in the browser.
+ * State of the history screen: the query, which is the filters, the sorting and the paging in one object, and
+ * the page the server returned for it. Every change of the query loads a page from the server. Nothing is sorted
+ * or paged in the browser.
  */
 @Injectable()
 export class HistoryStore {
   private readonly api = inject(HistoryApi);
 
-  private readonly filtersState = signal<HistoryFilters>(NO_FILTERS);
-  private readonly sortState = signal<HistorySort>(DEFAULT_SORT);
-  private readonly pagingState = signal<HistoryPaging>(DEFAULT_PAGING);
-  private readonly reloads = signal(0);
-  private readonly loadingState = signal(true);
+  private readonly queryState = signal(FIRST_QUERY);
+  private readonly response = signal<HistoryResponse | null>(null);
+  private readonly loadingState = signal(false);
+  private readonly errorState = signal<string | null>(null);
 
-  private readonly query = computed<HistoryQuery>(() => ({
-    ...this.filtersState(),
-    ...this.sortState(),
-    ...this.pagingState(),
-  }));
+  private request: Subscription | null = null;
 
-  private readonly loaded = toSignal(
-    toObservable(computed(() => ({ query: this.query(), reload: this.reloads() }))).pipe(
-      tap(() => this.loadingState.set(true)),
-      // switchMap cancels the request for a query the user has already replaced, so a slow answer
-      // to an old query can never overwrite a newer one.
-      switchMap(({ query }) =>
-        this.api.getPage(query).pipe(
-          map((page): Loaded => ({ page, error: null })),
-          catchError((error: unknown) => of<Loaded>({ page: null, error: describeHttpError(error) })),
-        ),
-      ),
-      // The last page that did load stays on screen while the next one is on its way, and if it fails.
-      scan((previous, next): Loaded => ({ page: next.page ?? previous.page, error: next.error })),
-      tap(() => this.loadingState.set(false)),
-    ),
-    { initialValue: { page: null, error: null } satisfies Loaded },
-  );
-
-  readonly sort = this.sortState.asReadonly();
-  readonly paging = this.pagingState.asReadonly();
+  /** The table reads its sorting and its paging from here. */
+  readonly query = this.queryState.asReadonly();
   readonly loading = this.loadingState.asReadonly();
-  readonly items = computed(() => this.loaded().page?.items ?? []);
-  readonly totalCount = computed(() => this.loaded().page?.totalCount ?? 0);
-  readonly error = computed(() => this.loaded().error);
+  readonly error = this.errorState.asReadonly();
 
-  /** A different filter means a different result set, so paging starts over. */
+  // The last page that did load stays on screen while the next one is on its way, and if it fails.
+  readonly items = computed(() => this.response()?.items ?? []);
+  readonly totalCount = computed(() => this.response()?.totalCount ?? 0);
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.request?.unsubscribe());
+    this.load();
+  }
+
+  /** Different filters mean a different result set, so paging starts over. */
   setFilters(filters: HistoryFilters): void {
-    this.filtersState.set(filters);
-    this.goToFirstPage();
+    this.change({ ...filters, page: 1 });
   }
 
   setSort(sort: HistorySort): void {
-    this.sortState.set(sort);
-    this.goToFirstPage();
+    this.change({ ...sort, page: 1 });
   }
 
   setPaging(paging: HistoryPaging): void {
-    this.pagingState.set(paging);
+    this.change(paging);
   }
 
   /** Loads the current query again, for example to see a search that has just finished. */
   refresh(): void {
-    this.reloads.update((count) => count + 1);
+    this.load();
   }
 
-  private goToFirstPage(): void {
-    this.pagingState.update((paging) => (paging.page === 1 ? paging : { ...paging, page: 1 }));
+  private change(part: Partial<HistoryQuery>): void {
+    this.queryState.update((query) => ({ ...query, ...part }));
+    this.load();
+  }
+
+  private load(): void {
+    // Unsubscribing cancels the request that is still on its way, so a slow answer to a query the user
+    // has already replaced can never overwrite a newer one.
+    this.request?.unsubscribe();
+    this.loadingState.set(true);
+
+    this.request = this.api.getPage(this.queryState()).subscribe({
+      next: (response) => {
+        this.response.set(response);
+        this.errorState.set(null);
+        this.loadingState.set(false);
+      },
+      error: (error: unknown) => {
+        this.errorState.set(describeHttpError(error));
+        this.loadingState.set(false);
+      },
+    });
   }
 }

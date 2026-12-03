@@ -14,10 +14,6 @@ const SUPPLIERS = [ATLAS, BRAVO];
 class FakeSearchHub {
   readonly searches: { criteria: SearchCriteria; events: Subject<SearchEvent>; closed: boolean }[] = [];
 
-  warmUp(): void {
-    // Nothing to connect to.
-  }
-
   search(criteria: SearchCriteria): Observable<SearchEvent> {
     const run = { criteria, events: new Subject<SearchEvent>(), closed: false };
     this.searches.push(run);

@@ -21,10 +21,6 @@ export class SearchPage {
   protected readonly store = inject(SearchStore);
   protected readonly suppliers = inject(SuppliersStore);
 
-  constructor() {
-    this.store.prepare();
-  }
-
   protected search(criteria: SearchCriteria): void {
     this.store.search(criteria, this.suppliers.suppliers());
   }

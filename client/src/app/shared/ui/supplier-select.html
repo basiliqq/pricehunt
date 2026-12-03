@@ -1,7 +1,7 @@
 <mat-form-field class="field" [subscriptSizing]="subscriptSizing()">
-  <mat-label>{{ label() }}</mat-label>
+  <mat-label>Suppliers</mat-label>
 
-  <mat-select [formControl]="control()" [placeholder]="emptyText()" multiple panelClass="supplier-select-panel">
+  <mat-select [formControl]="control()" [placeholder]="emptyText()" multiple>
     <mat-select-trigger>{{ summary() }}</mat-select-trigger>
 
     <div class="shortcuts">
@@ -15,6 +15,6 @@
   </mat-select>
 
   @if (control().hasError('required')) {
-    <mat-error>{{ requiredMessage() }}</mat-error>
+    <mat-error>Select at least one supplier</mat-error>
   }
 </mat-form-field>

@@ -20,11 +20,9 @@ import { Supplier } from '../../core/suppliers/supplier';
 export class SupplierSelect {
   readonly control = input.required<FormControl<string[]>>();
   readonly suppliers = input.required<readonly Supplier[]>();
-  readonly label = input('Suppliers');
 
   /** Shown in the closed field when nothing is selected, for example "All suppliers" on a filter. */
   readonly emptyText = input('');
-  readonly requiredMessage = input('Select at least one supplier');
 
   /** `fixed` reserves room for the error message, so the form does not grow when one appears. */
   readonly subscriptSizing = input<'fixed' | 'dynamic'>('fixed');

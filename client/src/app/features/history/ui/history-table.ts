@@ -12,13 +12,8 @@ import {
   HistorySort,
   HistorySortField,
   ResponseStatus,
+  STATUS_LABELS,
 } from '../data/history-models';
-
-const STATUS_LABELS: Record<ResponseStatus, string> = {
-  succeeded: 'Price received',
-  failed: 'Failed',
-  timedOut: 'No response',
-};
 
 /**
  * The history table. It displays exactly the page it is given and reports what the user asks for:
@@ -26,7 +21,15 @@ const STATUS_LABELS: Record<ResponseStatus, string> = {
  */
 @Component({
   selector: 'app-history-table',
-  imports: [CurrencyPipe, DatePipe, DurationPipe, MatPaginatorModule, MatProgressBarModule, MatSortModule, MatTableModule],
+  imports: [
+    CurrencyPipe,
+    DatePipe,
+    DurationPipe,
+    MatPaginatorModule,
+    MatProgressBarModule,
+    MatSortModule,
+    MatTableModule,
+  ],
   templateUrl: './history-table.html',
   styleUrl: './history-table.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -42,7 +45,14 @@ export class HistoryTable {
   readonly pagingChange = output<HistoryPaging>();
 
   /** Column ids double as the API's sort field names. */
-  protected readonly columns: readonly HistorySortField[] = ['date', 'route', 'supplier', 'price', 'responseTime', 'status'];
+  protected readonly columns: readonly HistorySortField[] = [
+    'date',
+    'route',
+    'supplier',
+    'price',
+    'responseTime',
+    'status',
+  ];
   protected readonly pageSizes = [10, 20, 50];
 
   protected trackById(_index: number, item: HistoryItem): number {

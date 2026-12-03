@@ -54,13 +54,11 @@ export class SearchForm {
 
   private readonly formBuilder = inject(NonNullableFormBuilder);
 
-  // Sensible defaults, so the first search is one click away.
+  // Sensible defaults, so the first search is one click away. The length of a location is limited by the
+  // `maxlength` of its input, which Angular also applies as a validator.
   protected readonly form = this.formBuilder.group({
-    fromLocation: ['Shanghai', [Validators.required, Validators.maxLength(MAX_LOCATION_LENGTH)]],
-    toLocation: [
-      'Rotterdam',
-      [Validators.required, Validators.maxLength(MAX_LOCATION_LENGTH), differsFrom('fromLocation')],
-    ],
+    fromLocation: ['Shanghai', Validators.required],
+    toLocation: ['Rotterdam', [Validators.required, differsFrom('fromLocation')]],
     dates: this.formBuilder.group({
       start: this.formBuilder.control<Date | null>(addDays(this.today, 7), Validators.required),
       end: this.formBuilder.control<Date | null>(addDays(this.today, 21), Validators.required),

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 
-import { SearchPhase } from '../state/search-state';
+import { SearchPhase } from '../state/search-reducer';
 
 const STATUS_LABELS: Record<SearchPhase, string> = {
   idle: '',
@@ -33,7 +33,7 @@ export class SearchProgress {
 
   /** What the final state means for the list below. */
   protected readonly detail = computed(() => {
-    const seconds = this.durationMs() === null ? null : ((this.durationMs() ?? 0) / 1000).toFixed(1);
+    const seconds = ((this.durationMs() ?? 0) / 1000).toFixed(1);
 
     switch (this.phase()) {
       case 'completed':

@@ -31,7 +31,10 @@ describe('describeHttpError', () => {
   });
 
   it('falls back to the detail or the title of a problem document', () => {
-    const error = new HttpErrorResponse({ status: 400, error: { title: 'Bad request', detail: 'page must be a number' } });
+    const error = new HttpErrorResponse({
+      status: 400,
+      error: { title: 'Bad request', detail: 'page must be a number' },
+    });
 
     expect(describeHttpError(error)).toBe('page must be a number');
   });

@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { SupplierRow } from '../state/search-state';
+import { SupplierRow } from '../state/search-reducer';
 import { ResultsList } from './results-list';
 
 describe('ResultsList', () => {
@@ -121,7 +121,9 @@ describe('ResultsList', () => {
   }
 
   function rowElements(): HTMLElement[] {
-    return Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('[data-testid="result-row"]'));
+    return Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('[data-testid="result-row"]'),
+    );
   }
 });
 

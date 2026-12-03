@@ -11,9 +11,10 @@ import { debounceTime, distinctUntilChanged, map, skip, startWith } from 'rxjs';
 import { Supplier } from '../../../core/suppliers/supplier';
 import { SupplierSelect } from '../../../shared/ui/supplier-select';
 import { toIsoDate } from '../../../shared/util/dates';
-import { HistoryFilters, NO_FILTERS, ResponseStatus } from '../data/history-models';
+import { HistoryFilters, NO_FILTERS, ResponseStatus, STATUS_LABELS } from '../data/history-models';
 
 const DEBOUNCE_MS = 300;
+const STATUSES: readonly ResponseStatus[] = ['succeeded', 'failed', 'timedOut'];
 
 /**
  * The history filters. Changes apply by themselves: there is no "Apply" button, and typing in a text field
@@ -39,11 +40,7 @@ export class HistoryFiltersForm {
 
   readonly filtersChange = output<HistoryFilters>();
 
-  protected readonly statuses: readonly { value: ResponseStatus; label: string }[] = [
-    { value: 'succeeded', label: 'Price received' },
-    { value: 'failed', label: 'Failed' },
-    { value: 'timedOut', label: 'No response' },
-  ];
+  protected readonly statuses = STATUSES.map((value) => ({ value, label: STATUS_LABELS[value] }));
 
   private readonly formBuilder = inject(NonNullableFormBuilder);
 

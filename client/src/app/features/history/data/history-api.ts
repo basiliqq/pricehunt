@@ -3,14 +3,14 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { addDays, fromIsoDate } from '../../../shared/util/dates';
-import { HistoryPage, HistoryQuery } from './history-models';
+import { HistoryResponse, HistoryQuery } from './history-models';
 
 @Injectable({ providedIn: 'root' })
 export class HistoryApi {
   private readonly http = inject(HttpClient);
 
-  getPage(query: HistoryQuery): Observable<HistoryPage> {
-    return this.http.get<HistoryPage>('/api/history', { params: toHttpParams(query) });
+  getPage(query: HistoryQuery): Observable<HistoryResponse> {
+    return this.http.get<HistoryResponse>('/api/history', { params: toHttpParams(query) });
   }
 }
 

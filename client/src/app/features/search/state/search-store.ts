@@ -11,7 +11,7 @@ import {
   searchCancelled,
   searchFailed,
   searchRequested,
-} from './search-state';
+} from './search-reducer';
 
 /**
  * Runs searches and holds what the search screen shows. Provided in root, so the results survive a trip
@@ -40,11 +40,6 @@ export class SearchStore {
   readonly error = computed(() => this.state().error);
   readonly respondedCount = computed(() => respondedCount(this.state()));
   readonly isSearching = computed(() => this.state().phase === 'searching');
-
-  /** Opens the hub connection early, so the first search starts without a handshake delay. */
-  prepare(): void {
-    this.hub.warmUp();
-  }
 
   /** Starts a search. A search that is still running is cancelled first, here and on the server. */
   search(criteria: SearchCriteria, suppliers: readonly Supplier[]): void {

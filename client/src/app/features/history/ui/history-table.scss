@@ -1,11 +1,5 @@
 :host {
   display: block;
-
-  // The same semantic colours as the search screen uses for its final states.
-  --status-success: #17754a;
-  --status-success-container: #dcf3e6;
-  --status-warning: #8a5300;
-  --status-warning-container: #ffe9c7;
 }
 
 .loading-slot {

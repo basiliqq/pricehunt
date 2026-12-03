@@ -2,7 +2,9 @@
   <header class="heading">
     <div>
       <h1 class="page-title">Price history</h1>
-      <p class="page-lead">Every supplier response from every search, including failures and suppliers that never answered.</p>
+      <p class="page-lead">
+        Every supplier response from every search, including failures and suppliers that never answered.
+      </p>
     </div>
 
     <button matButton="outlined" type="button" [disabled]="store.loading()" (click)="reload()">Refresh</button>
@@ -25,8 +27,8 @@
       <app-history-table
         [items]="store.items()"
         [totalCount]="store.totalCount()"
-        [sort]="store.sort()"
-        [paging]="store.paging()"
+        [sort]="store.query()"
+        [paging]="store.query()"
         [loading]="store.loading()"
         (sortChange)="store.setSort($event)"
         (pagingChange)="store.setPaging($event)"

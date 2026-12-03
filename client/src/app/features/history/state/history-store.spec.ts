@@ -3,15 +3,15 @@ import { TestBed } from '@angular/core/testing';
 import { Observable, Subject } from 'rxjs';
 
 import { HistoryApi } from '../data/history-api';
-import { HistoryItem, HistoryPage, HistoryQuery, NO_FILTERS } from '../data/history-models';
+import { HistoryItem, HistoryResponse, HistoryQuery, NO_FILTERS } from '../data/history-models';
 import { HistoryStore } from './history-store';
 
 /** Stands in for the HTTP API: every request is a subject the test answers when it chooses to. */
 class FakeHistoryApi {
-  readonly requests: { query: HistoryQuery; response: Subject<HistoryPage> }[] = [];
+  readonly requests: { query: HistoryQuery; response: Subject<HistoryResponse> }[] = [];
 
-  getPage(query: HistoryQuery): Observable<HistoryPage> {
-    const request = { query, response: new Subject<HistoryPage>() };
+  getPage(query: HistoryQuery): Observable<HistoryResponse> {
+    const request = { query, response: new Subject<HistoryResponse>() };
     this.requests.push(request);
     return request.response;
   }
@@ -29,7 +29,6 @@ describe('HistoryStore', () => {
     api = new FakeHistoryApi();
     TestBed.configureTestingModule({ providers: [HistoryStore, { provide: HistoryApi, useValue: api }] });
     store = TestBed.inject(HistoryStore);
-    TestBed.tick();
   });
 
   it('loads the first page, newest first, as soon as the screen opens', () => {
@@ -47,19 +46,18 @@ describe('HistoryStore', () => {
   it('asks the server to sort, and goes back to the first page', () => {
     answer(page(['a'], 100));
     store.setPaging({ page: 3, pageSize: 20 });
-    TestBed.tick();
 
     store.setSort({ sortBy: 'price', sortDirection: 'asc' });
-    TestBed.tick();
 
     expect(api.last.query).toMatchObject({ sortBy: 'price', sortDirection: 'asc', page: 1 });
+    // The table shows its sort arrow and its page from the same query.
+    expect(store.query()).toBe(api.last.query);
   });
 
   it('asks the server for the page the user navigates to', () => {
     answer(page(['a'], 100));
 
     store.setPaging({ page: 2, pageSize: 50 });
-    TestBed.tick();
 
     expect(api.last.query).toMatchObject({ page: 2, pageSize: 50 });
   });
@@ -67,10 +65,8 @@ describe('HistoryStore', () => {
   it('applies filters on the server and starts again from the first page', () => {
     answer(page(['a'], 100));
     store.setPaging({ page: 4, pageSize: 20 });
-    TestBed.tick();
 
     store.setFilters({ ...NO_FILTERS, supplierIds: ['atlas-freight'], fromLocation: 'Shanghai' });
-    TestBed.tick();
 
     expect(api.last.query).toMatchObject({ supplierIds: ['atlas-freight'], fromLocation: 'Shanghai', page: 1 });
   });
@@ -79,7 +75,6 @@ describe('HistoryStore', () => {
     const slow = api.last;
 
     store.setSort({ sortBy: 'price', sortDirection: 'asc' });
-    TestBed.tick();
     answer(page(['fresh'], 1));
 
     // The first request finally answers, after the second one already has.
@@ -93,7 +88,6 @@ describe('HistoryStore', () => {
     answer(page(['a', 'b'], 2));
 
     store.setPaging({ page: 2, pageSize: 20 });
-    TestBed.tick();
 
     expect(store.loading()).toBe(true);
     expect(store.items().map((item) => item.supplierId)).toEqual(['a', 'b']);
@@ -103,7 +97,6 @@ describe('HistoryStore', () => {
     answer(page(['a'], 1));
 
     store.refresh();
-    TestBed.tick();
     api.last.response.error(new HttpErrorResponse({ status: 0 }));
 
     expect(store.loading()).toBe(false);
@@ -116,7 +109,6 @@ describe('HistoryStore', () => {
     expect(store.error()).not.toBeNull();
 
     store.refresh();
-    TestBed.tick();
     expect(api.requests).toHaveLength(2);
     expect(api.requests[1].query).toEqual(api.requests[0].query);
 
@@ -124,13 +116,13 @@ describe('HistoryStore', () => {
     expect(store.error()).toBeNull();
   });
 
-  function answer(response: HistoryPage): void {
+  function answer(response: HistoryResponse): void {
     api.last.response.next(response);
     api.last.response.complete();
   }
 });
 
-function page(supplierIds: string[], totalCount: number): HistoryPage {
+function page(supplierIds: string[], totalCount: number): HistoryResponse {
   return { items: supplierIds.map(item), page: 1, pageSize: 20, totalCount };
 }
 

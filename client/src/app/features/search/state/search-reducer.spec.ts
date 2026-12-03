@@ -8,7 +8,7 @@ import {
   searchCancelled,
   searchFailed,
   searchRequested,
-} from './search-state';
+} from './search-reducer';
 
 const ATLAS: Supplier = { id: 'atlas', name: 'Atlas Freight' };
 const BRAVO: Supplier = { id: 'bravo', name: 'BlueWave Lines' };
@@ -213,7 +213,10 @@ describe('search state', () => {
 
 /** A search the server has confirmed, with four suppliers pending. */
 function running(): SearchState {
-  return applyEvent(searchRequested(CRITERIA, [ATLAS, BRAVO, COBALT, DELTA]), started(SEARCH_ID, [ATLAS, BRAVO, COBALT, DELTA]));
+  return applyEvent(
+    searchRequested(CRITERIA, [ATLAS, BRAVO, COBALT, DELTA]),
+    started(SEARCH_ID, [ATLAS, BRAVO, COBALT, DELTA]),
+  );
 }
 
 function ids(state: SearchState): string[] {
