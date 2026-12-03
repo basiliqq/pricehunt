@@ -6,7 +6,6 @@ namespace PriceHunt.Application.History;
 
 internal sealed class PriceHistoryService(IPriceHistoryReader reader) : IPriceHistoryService
 {
-    public const int DefaultPageSize = 20;
     public const int MaxPageSize = 100;
 
     /// <summary>
@@ -19,21 +18,22 @@ internal sealed class PriceHistoryService(IPriceHistoryReader reader) : IPriceHi
     {
         ArgumentNullException.ThrowIfNull(query);
 
-        return reader.GetPageAsync(ToFilter(query), cancellationToken);
+        return reader.GetPageAsync(Validate(query), cancellationToken);
     }
 
-    private static PriceHistoryFilter ToFilter(PriceHistoryQuery query)
+    /// <summary>
+    /// Checks the query against the rules and returns it tidied up: text trimmed, lists without blanks and repeats.
+    /// </summary>
+    private static PriceHistoryQuery Validate(PriceHistoryQuery query)
     {
         var errors = new ValidationErrors();
 
-        var page = query.Page ?? 1;
-        if (page is < 1 or > MaxPage)
+        if (query.Page is < 1 or > MaxPage)
         {
             errors.Add("page", $"Page must be between 1 and {MaxPage}.");
         }
 
-        var pageSize = query.PageSize ?? DefaultPageSize;
-        if (pageSize is < 1 or > MaxPageSize)
+        if (query.PageSize is < 1 or > MaxPageSize)
         {
             errors.Add("pageSize", $"Page size must be between 1 and {MaxPageSize}.");
         }
@@ -50,17 +50,13 @@ internal sealed class PriceHistoryService(IPriceHistoryReader reader) : IPriceHi
 
         errors.ThrowIfAny();
 
-        return new PriceHistoryFilter(
-            query.From,
-            query.Until,
-            SupplierIds: [.. (query.SupplierIds ?? []).Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal)],
-            fromLocation,
-            toLocation,
-            Statuses: [.. (query.Statuses ?? []).Distinct()],
-            query.SortBy ?? HistorySortField.Date,
-            query.SortDirection ?? SortDirection.Desc,
-            page,
-            pageSize);
+        return query with
+        {
+            SupplierIds = [.. query.SupplierIds.Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal)],
+            FromLocation = fromLocation,
+            ToLocation = toLocation,
+            Statuses = [.. query.Statuses.Distinct()],
+        };
     }
 
     private static string? NormalizeLocation(string? value, string field, string label, ValidationErrors errors)

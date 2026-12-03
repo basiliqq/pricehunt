@@ -11,7 +11,7 @@ namespace PriceHunt.Api.ErrorHandling;
 /// A query parameter that cannot even be bound, such as "page=abc", never gets this far: the framework answers
 /// that one itself before the action runs, in the same shape.
 /// </remarks>
-internal sealed class GlobalExceptionHandler(IProblemDetailsService problemDetailsService) : IExceptionHandler
+internal sealed class ValidationExceptionHandler(IProblemDetailsService problemDetailsService) : IExceptionHandler
 {
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {

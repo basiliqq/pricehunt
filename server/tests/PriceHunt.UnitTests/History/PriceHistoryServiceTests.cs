@@ -17,17 +17,17 @@ public sealed class PriceHistoryServiceTests
     {
         await _service.GetAsync(new PriceHistoryQuery(), TestContext.Current.CancellationToken);
 
-        var filter = _reader.Filter!;
-        Assert.Equal(1, filter.Page);
-        Assert.Equal(PriceHistoryService.DefaultPageSize, filter.PageSize);
-        Assert.Equal(HistorySortField.Date, filter.SortBy);
-        Assert.Equal(SortDirection.Desc, filter.SortDirection);
-        Assert.Null(filter.From);
-        Assert.Null(filter.Until);
-        Assert.Empty(filter.SupplierIds);
-        Assert.Empty(filter.Statuses);
-        Assert.Null(filter.FromLocation);
-        Assert.Null(filter.ToLocation);
+        var query = _reader.Query!;
+        Assert.Equal(1, query.Page);
+        Assert.Equal(PriceHistoryQuery.DefaultPageSize, query.PageSize);
+        Assert.Equal(HistorySortField.Date, query.SortBy);
+        Assert.Equal(SortDirection.Desc, query.SortDirection);
+        Assert.Null(query.From);
+        Assert.Null(query.Until);
+        Assert.Empty(query.SupplierIds);
+        Assert.Empty(query.Statuses);
+        Assert.Null(query.FromLocation);
+        Assert.Null(query.ToLocation);
     }
 
     [Fact]
@@ -39,8 +39,8 @@ public sealed class PriceHistoryServiceTests
 
         await _service.GetAsync(new PriceHistoryQuery { From = from, Until = until }, TestContext.Current.CancellationToken);
 
-        Assert.Equal(new DateTimeOffset(2026, 6, 30, 15, 0, 0, TimeSpan.Zero), _reader.Filter!.From);
-        Assert.Equal(new DateTimeOffset(2026, 7, 1, 15, 0, 0, TimeSpan.Zero), _reader.Filter.Until);
+        Assert.Equal(new DateTimeOffset(2026, 6, 30, 15, 0, 0, TimeSpan.Zero), _reader.Query!.From);
+        Assert.Equal(new DateTimeOffset(2026, 7, 1, 15, 0, 0, TimeSpan.Zero), _reader.Query.Until);
     }
 
     [Fact]
@@ -49,12 +49,12 @@ public sealed class PriceHistoryServiceTests
         var instant = new DateTimeOffset(2026, 7, 1, 0, 0, 0, TimeSpan.Zero);
 
         await _service.GetAsync(new PriceHistoryQuery { Until = instant }, TestContext.Current.CancellationToken);
-        Assert.Null(_reader.Filter!.From);
-        Assert.Equal(instant, _reader.Filter.Until);
+        Assert.Null(_reader.Query!.From);
+        Assert.Equal(instant, _reader.Query.Until);
 
         await _service.GetAsync(new PriceHistoryQuery { From = instant, Until = instant }, TestContext.Current.CancellationToken);
-        Assert.Equal(instant, _reader.Filter!.From);
-        Assert.Equal(instant, _reader.Filter.Until);
+        Assert.Equal(instant, _reader.Query!.From);
+        Assert.Equal(instant, _reader.Query.Until);
     }
 
     [Fact]
@@ -70,11 +70,31 @@ public sealed class PriceHistoryServiceTests
 
         await _service.GetAsync(query, TestContext.Current.CancellationToken);
 
-        var filter = _reader.Filter!;
-        Assert.Equal("Shanghai", filter.FromLocation);
-        Assert.Null(filter.ToLocation);
-        Assert.Equal(["atlas", "delta"], filter.SupplierIds);
-        Assert.Equal([SupplierResponseStatus.Failed], filter.Statuses);
+        var tidied = _reader.Query!;
+        Assert.Equal("Shanghai", tidied.FromLocation);
+        Assert.Null(tidied.ToLocation);
+        Assert.Equal(["atlas", "delta"], tidied.SupplierIds);
+        Assert.Equal([SupplierResponseStatus.Failed], tidied.Statuses);
+    }
+
+    [Fact]
+    public async Task Passes_sorting_and_paging_on_as_they_were_asked_for()
+    {
+        var query = new PriceHistoryQuery
+        {
+            Page = 3,
+            PageSize = 50,
+            SortBy = HistorySortField.Price,
+            SortDirection = SortDirection.Asc,
+        };
+
+        await _service.GetAsync(query, TestContext.Current.CancellationToken);
+
+        var passedOn = _reader.Query!;
+        Assert.Equal(3, passedOn.Page);
+        Assert.Equal(50, passedOn.PageSize);
+        Assert.Equal(HistorySortField.Price, passedOn.SortBy);
+        Assert.Equal(SortDirection.Asc, passedOn.SortDirection);
     }
 
     [Theory]
@@ -89,7 +109,7 @@ public sealed class PriceHistoryServiceTests
             () => _service.GetAsync(new PriceHistoryQuery { Page = page, PageSize = pageSize }, TestContext.Current.CancellationToken));
 
         Assert.Contains(field, exception.Errors.Keys);
-        Assert.Null(_reader.Filter);
+        Assert.Null(_reader.Query);
     }
 
     [Fact]
@@ -105,7 +125,7 @@ public sealed class PriceHistoryServiceTests
             () => _service.GetAsync(query, TestContext.Current.CancellationToken));
 
         Assert.Contains("until", exception.Errors.Keys);
-        Assert.Null(_reader.Filter);
+        Assert.Null(_reader.Query);
     }
 
     [Fact]
@@ -126,12 +146,12 @@ public sealed class PriceHistoryServiceTests
 
     private sealed class CapturingReader : IPriceHistoryReader
     {
-        public PriceHistoryFilter? Filter { get; private set; }
+        public PriceHistoryQuery? Query { get; private set; }
 
-        public Task<PagedResult<PriceHistoryItem>> GetPageAsync(PriceHistoryFilter filter, CancellationToken cancellationToken)
+        public Task<PagedResult<PriceHistoryItem>> GetPageAsync(PriceHistoryQuery query, CancellationToken cancellationToken)
         {
-            Filter = filter;
-            return Task.FromResult(new PagedResult<PriceHistoryItem>([], filter.Page, filter.PageSize, TotalCount: 0));
+            Query = query;
+            return Task.FromResult(new PagedResult<PriceHistoryItem>([], query.Page, query.PageSize, TotalCount: 0));
         }
     }
 }

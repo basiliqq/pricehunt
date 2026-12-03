@@ -14,9 +14,9 @@ internal sealed class PriceHistoryReader(IDbContextFactory<PriceHuntDbContext> c
 {
     private const string LikeEscape = "\\";
 
-    public async Task<PagedResult<PriceHistoryItem>> GetPageAsync(PriceHistoryFilter filter, CancellationToken cancellationToken)
+    public async Task<PagedResult<PriceHistoryItem>> GetPageAsync(PriceHistoryQuery query, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(filter);
+        ArgumentNullException.ThrowIfNull(query);
 
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
 
@@ -25,20 +25,20 @@ internal sealed class PriceHistoryReader(IDbContextFactory<PriceHuntDbContext> c
             join search in context.Searches.AsNoTracking() on response.SearchId equals search.Id
             select new Row { Response = response, Search = search };
 
-        rows = Filter(rows, filter);
+        rows = Filter(rows, query);
 
         var totalCount = await rows.CountAsync(cancellationToken);
-        var offset = (filter.Page - 1) * filter.PageSize;
+        var offset = (query.Page - 1) * query.PageSize;
 
         if (offset >= totalCount)
         {
             // Nothing matches, or the page is past the end: the second query would come back empty.
-            return new PagedResult<PriceHistoryItem>([], filter.Page, filter.PageSize, totalCount);
+            return new PagedResult<PriceHistoryItem>([], query.Page, query.PageSize, totalCount);
         }
 
-        var items = await Sort(rows, filter.SortBy, descending: filter.SortDirection == SortDirection.Desc)
+        var items = await Sort(rows, query.SortBy, descending: query.SortDirection == SortDirection.Desc)
             .Skip(offset)
-            .Take(filter.PageSize)
+            .Take(query.PageSize)
             .Select(row => new PriceHistoryItem(
                 row.Response.Id,
                 row.Response.SearchId,
@@ -52,42 +52,42 @@ internal sealed class PriceHistoryReader(IDbContextFactory<PriceHuntDbContext> c
                 row.Response.ResponseTimeMs))
             .ToListAsync(cancellationToken);
 
-        return new PagedResult<PriceHistoryItem>(items, filter.Page, filter.PageSize, totalCount);
+        return new PagedResult<PriceHistoryItem>(items, query.Page, query.PageSize, totalCount);
     }
 
-    private static IQueryable<Row> Filter(IQueryable<Row> rows, PriceHistoryFilter filter)
+    private static IQueryable<Row> Filter(IQueryable<Row> rows, PriceHistoryQuery query)
     {
-        if (filter.From is { } from)
+        if (query.From is { } from)
         {
             rows = rows.Where(row => row.Response.RespondedAt >= from);
         }
 
-        if (filter.Until is { } until)
+        if (query.Until is { } until)
         {
             rows = rows.Where(row => row.Response.RespondedAt < until);
         }
 
-        if (filter.SupplierIds.Count > 0)
+        if (query.SupplierIds.Count > 0)
         {
-            var supplierIds = filter.SupplierIds;
+            var supplierIds = query.SupplierIds;
             rows = rows.Where(row => supplierIds.Contains(row.Response.SupplierId));
         }
 
-        if (filter.Statuses.Count > 0)
+        if (query.Statuses.Count > 0)
         {
-            var statuses = filter.Statuses;
+            var statuses = query.Statuses;
             rows = rows.Where(row => statuses.Contains(row.Response.Status));
         }
 
-        if (filter.FromLocation is not null)
+        if (query.FromLocation is not null)
         {
-            var pattern = ContainsPattern(filter.FromLocation);
+            var pattern = ContainsPattern(query.FromLocation);
             rows = rows.Where(row => EF.Functions.Like(row.Search.FromLocation, pattern, LikeEscape));
         }
 
-        if (filter.ToLocation is not null)
+        if (query.ToLocation is not null)
         {
-            var pattern = ContainsPattern(filter.ToLocation);
+            var pattern = ContainsPattern(query.ToLocation);
             rows = rows.Where(row => EF.Functions.Like(row.Search.ToLocation, pattern, LikeEscape));
         }
 

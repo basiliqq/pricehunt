@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.SignalR;
 using PriceHunt.Api.ErrorHandling;
 using PriceHunt.Api.Hubs;
 using PriceHunt.Api.Serialization;
@@ -14,14 +13,14 @@ builder.Services
     .AddApplication(builder.Configuration)
     .AddInfrastructure(builder.Configuration, builder.Environment.ContentRootPath);
 
-builder.Services.AddSingleton<ValidationHubFilter>();
 builder.Services
-    .AddSignalR(options => options.AddFilter<ValidationHubFilter>())
+    .AddSignalR()
     .AddJsonProtocol(options => ApiJson.Configure(options.PayloadSerializerOptions));
 
 // On shutdown SignalR cancels the running searches without waiting for them; this waits until they are stored.
-builder.Services.AddSingleton<SearchesInFlight>();
-builder.Services.AddHostedService<SearchDrainService>();
+// One object in two roles: the hub tells it when a search starts and ends, the host asks it to wait.
+builder.Services.AddSingleton<SearchDrain>();
+builder.Services.AddHostedService(services => services.GetRequiredService<SearchDrain>());
 
 builder.Services
     .AddControllers(options =>
@@ -37,7 +36,7 @@ builder.Services
 builder.Services.ConfigureHttpJsonOptions(options => ApiJson.Configure(options.SerializerOptions));
 
 builder.Services.AddProblemDetails();
-builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+builder.Services.AddExceptionHandler<ValidationExceptionHandler>();
 
 builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks();

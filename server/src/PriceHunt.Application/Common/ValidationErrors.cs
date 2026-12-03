@@ -3,7 +3,7 @@ namespace PriceHunt.Application.Common;
 /// <summary>
 /// Collects every problem a check finds, so that the caller hears about all of them at once and not one per attempt.
 /// </summary>
-internal sealed class ValidationErrors
+public sealed class ValidationErrors
 {
     private readonly Dictionary<string, List<string>> _errors = new(StringComparer.Ordinal);
 

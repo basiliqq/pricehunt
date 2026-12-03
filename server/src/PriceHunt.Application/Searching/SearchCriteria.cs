@@ -1,7 +1,8 @@
 namespace PriceHunt.Application.Searching;
 
 /// <summary>
-/// What the user asked for, exactly as it arrived. Nothing here is trusted yet: <see cref="SearchPlanner"/> validates it.
+/// What the user asked for, exactly as it arrived: the hub reads it straight from the client's JSON.
+/// Nothing here is trusted yet, and everything may be missing. <see cref="SearchPlanner"/> validates it.
 /// </summary>
 public sealed record SearchCriteria
 {

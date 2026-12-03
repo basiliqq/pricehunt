@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Mvc;
-using PriceHunt.Domain.Searches;
 
 namespace PriceHunt.Api.Contracts;
 
@@ -64,17 +63,3 @@ public sealed record HistoryRequest
     [FromQuery(Name = "sortDirection")]
     public string? SortDirection { get; init; }
 }
-
-public sealed record HistoryItemDto(
-    long Id,
-    Guid SearchId,
-    DateTimeOffset Date,
-    string FromLocation,
-    string ToLocation,
-    string SupplierId,
-    string SupplierName,
-    SupplierResponseStatus Status,
-    decimal? Price,
-    int ResponseTimeMs);
-
-public sealed record PagedResponse<T>(IReadOnlyList<T> Items, int Page, int PageSize, int TotalCount);

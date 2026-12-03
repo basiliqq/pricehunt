@@ -5,7 +5,6 @@ using Microsoft.Extensions.Options;
 using PriceHunt.Application.Abstractions;
 using PriceHunt.Application.Suppliers;
 using PriceHunt.Domain.Searches;
-using PriceHunt.Domain.Suppliers;
 
 namespace PriceHunt.Application.Searching;
 
@@ -55,11 +54,11 @@ internal sealed partial class PriceSearchService(
 
         LogSearchStarted(logger, search.Id, plan.FromLocation, plan.ToLocation, selected.Length);
 
-        // All calls start here, concurrently. Each of them completes with an outcome and never throws,
-        // which is what keeps one supplier's failure from touching the others.
+        // All calls start here, concurrently. Each of them completes with the event to send, or with nothing,
+        // and never throws, which is what keeps one supplier's failure from touching the others.
         var request = new QuoteRequest(plan.FromLocation, plan.ToLocation, plan.FromDate, plan.ToDate);
         var calls = plan.Suppliers
-            .Select(client => QuerySupplierAsync(client, request, supplierCancellation.Token))
+            .Select(client => QuerySupplierAsync(search.Id, client, request, supplierCancellation.Token))
             .ToArray();
 
         try
@@ -69,22 +68,17 @@ internal sealed partial class PriceSearchService(
             // WhenEach hands tasks over in completion order, so every answer is streamed the moment it arrives.
             await foreach (var call in Task.WhenEach(calls))
             {
-                var outcome = await call;
-
-                switch (outcome.Kind)
+                // A call that was cut short by the deadline or by the caller has no answer, and matches neither case.
+                switch (await call)
                 {
-                    case OutcomeKind.Quote:
-                        search.RecordQuote(outcome.Supplier, outcome.Price, outcome.ResponseTime, timeProvider.GetUtcNow());
-                        yield return new QuoteReceived(search.Id, outcome.Supplier, outcome.Price, outcome.ResponseTime);
+                    case QuoteReceived quote:
+                        search.RecordQuote(quote.Supplier, quote.Price, quote.ResponseTime, timeProvider.GetUtcNow());
+                        yield return quote;
                         break;
 
-                    case OutcomeKind.Failure:
-                        search.RecordFailure(outcome.Supplier, outcome.Error!, outcome.ResponseTime, timeProvider.GetUtcNow());
-                        yield return new SupplierFailed(search.Id, outcome.Supplier, outcome.Error!, outcome.ResponseTime);
-                        break;
-
-                    case OutcomeKind.NoResponse:
-                        // The call was cut short by the deadline or by the caller. Nothing to report.
+                    case SupplierFailed failure:
+                        search.RecordFailure(failure.Supplier, failure.Reason, failure.ResponseTime, timeProvider.GetUtcNow());
+                        yield return failure;
                         break;
                 }
             }
@@ -141,22 +135,25 @@ internal sealed partial class PriceSearchService(
         }
     }
 
+    /// <summary>
+    /// Asks one supplier and returns the event to send: its price or its failure. Returns <c>null</c> when the call
+    /// was cut short by the deadline or by the caller. Never throws.
+    /// </summary>
     [SuppressMessage("Design", "CA1031:Do not catch general exception types",
         Justification = "Isolation boundary: whatever a supplier adapter throws becomes that supplier's outcome and nothing more.")]
-    private async Task<SupplierOutcome> QuerySupplierAsync(
+    private async Task<SearchEvent?> QuerySupplierAsync(
+        Guid searchId,
         ISupplierClient client,
         QuoteRequest request,
         CancellationToken cancellationToken)
     {
+        var supplier = client.Supplier;
         var started = timeProvider.GetTimestamp();
-        Task<SupplierQuote>? pending = null;
 
         try
         {
-            pending = client.GetQuoteAsync(request, cancellationToken);
-
             // WaitAsync makes the deadline binding even for an adapter that ignores its token.
-            var quote = await pending.WaitAsync(cancellationToken);
+            var quote = await client.GetQuoteAsync(request, cancellationToken).WaitAsync(cancellationToken);
             var responseTime = timeProvider.GetElapsedTime(started);
 
             // An adapter's data is trusted no more than its availability. The price is rounded here, once, so that
@@ -165,37 +162,30 @@ internal sealed partial class PriceSearchService(
             var price = SupplierResponse.RoundPrice(quote.Price);
             if (price <= 0)
             {
-                LogInvalidPrice(logger, client.Supplier.Id, quote.Price);
-                return SupplierOutcome.Failure(client.Supplier, InvalidPriceError, responseTime);
+                LogInvalidPrice(logger, supplier.Id, quote.Price);
+                return new SupplierFailed(searchId, supplier, InvalidPriceError, responseTime);
             }
 
-            return SupplierOutcome.Quote(client.Supplier, price, responseTime);
+            return new QuoteReceived(searchId, supplier, price, responseTime);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            // If the adapter is still running, observe its eventual failure so it never becomes an unobserved exception.
-            _ = pending?.ContinueWith(
-                static abandoned => _ = abandoned.Exception,
-                CancellationToken.None,
-                TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
-                TaskScheduler.Default);
-
-            return SupplierOutcome.NoResponse(client.Supplier);
+            return null;
         }
         catch (SupplierException exception) when (!string.IsNullOrWhiteSpace(exception.Message))
         {
             // A failure the adapter reported on purpose: its message is meant for the user, and it is an expected
             // event, so it is logged as one line without a stack trace.
-            LogSupplierFailed(logger, client.Supplier.Id, exception.Message);
+            LogSupplierFailed(logger, supplier.Id, exception.Message);
 
-            return SupplierOutcome.Failure(client.Supplier, exception.Message, timeProvider.GetElapsedTime(started));
+            return new SupplierFailed(searchId, supplier, exception.Message, timeProvider.GetElapsedTime(started));
         }
         catch (Exception exception)
         {
             // Anything else is a defect in the adapter. The details go to the log, never to the user.
-            LogSupplierFaulted(logger, exception, client.Supplier.Id);
+            LogSupplierFaulted(logger, exception, supplier.Id);
 
-            return SupplierOutcome.Failure(client.Supplier, UnexpectedSupplierError, timeProvider.GetElapsedTime(started));
+            return new SupplierFailed(searchId, supplier, UnexpectedSupplierError, timeProvider.GetElapsedTime(started));
         }
     }
 
@@ -234,28 +224,4 @@ internal sealed partial class PriceSearchService(
 
     [LoggerMessage(EventId = 6, Level = LogLevel.Warning, Message = "Supplier {SupplierId} returned an invalid price: {Price}")]
     private static partial void LogInvalidPrice(ILogger logger, string supplierId, decimal price);
-
-    private enum OutcomeKind
-    {
-        Quote,
-        Failure,
-        NoResponse,
-    }
-
-    private readonly record struct SupplierOutcome(
-        OutcomeKind Kind,
-        Supplier Supplier,
-        decimal Price,
-        string? Error,
-        TimeSpan ResponseTime)
-    {
-        public static SupplierOutcome Quote(Supplier supplier, decimal price, TimeSpan responseTime) =>
-            new(OutcomeKind.Quote, supplier, price, Error: null, responseTime);
-
-        public static SupplierOutcome Failure(Supplier supplier, string error, TimeSpan responseTime) =>
-            new(OutcomeKind.Failure, supplier, Price: 0, error, responseTime);
-
-        public static SupplierOutcome NoResponse(Supplier supplier) =>
-            new(OutcomeKind.NoResponse, supplier, Price: 0, Error: null, TimeSpan.Zero);
-    }
 }

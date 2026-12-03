@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.SignalR;
 using PriceHunt.Api.Contracts;
 using PriceHunt.Api.Mapping;
+using PriceHunt.Application.Common;
 using PriceHunt.Application.Searching;
 
 namespace PriceHunt.Api.Hubs;
@@ -14,7 +15,7 @@ namespace PriceHunt.Api.Hubs;
 /// connection drops, SignalR cancels the token passed to <see cref="Search"/>; from there it flows through the
 /// application service into every supplier call that is still running.
 /// </remarks>
-internal sealed class SearchHub(IPriceSearchService searchService, SearchesInFlight searchesInFlight) : Hub
+internal sealed class SearchHub(IPriceSearchService searchService, SearchDrain drain) : Hub
 {
     public const string Route = "/hubs/search";
 
@@ -26,9 +27,14 @@ internal sealed class SearchHub(IPriceSearchService searchService, SearchesInFli
         return base.OnConnectedAsync();
     }
 
-    public IAsyncEnumerable<SearchEventDto> Search(SearchRequest request, CancellationToken cancellationToken)
+    /// <param name="criteria">
+    /// Read from the client's JSON as it is: every field is optional and nothing in it is trusted. The service
+    /// validates it, so there is no separate request type that would repeat the same five fields.
+    /// </param>
+    /// <param name="cancellationToken">Cancelled by SignalR when the client stops the stream or disconnects.</param>
+    public IAsyncEnumerable<SearchEventDto> Search(SearchCriteria criteria, CancellationToken cancellationToken)
     {
-        if (request is null)
+        if (criteria is null)
         {
             throw new HubException("A search request is required.");
         }
@@ -40,11 +46,19 @@ internal sealed class SearchHub(IPriceSearchService searchService, SearchesInFli
         {
             // The service validates before it returns the stream, so a bad request fails right here
             // and a search that is already running on this connection is left alone.
-            var events = searchService.SearchAsync(request.ToCriteria(), cancellation.Token);
+            var events = searchService.SearchAsync(criteria, cancellation.Token);
 
             activeSearch.ReplaceWith(cancellation);
 
-            return StreamAsync(events, activeSearch, cancellation, searchesInFlight);
+            return StreamAsync(events, activeSearch, cancellation, drain);
+        }
+        catch (ValidationException exception)
+        {
+            cancellation.Dispose();
+
+            // HubException is the one exception type whose message SignalR passes on to the caller;
+            // everything else is reported as a generic server error.
+            throw new HubException(exception.Message, exception);
         }
         catch
         {
@@ -57,11 +71,11 @@ internal sealed class SearchHub(IPriceSearchService searchService, SearchesInFli
         IAsyncEnumerable<SearchEvent> events,
         ActiveSearch activeSearch,
         CancellationTokenSource cancellation,
-        SearchesInFlight searchesInFlight)
+        SearchDrain drain)
     {
         // In flight until the stream has completed, which is after the search has been stored:
         // a graceful shutdown waits for exactly that.
-        searchesInFlight.Enter();
+        drain.Enter();
 
         try
         {
@@ -73,7 +87,7 @@ internal sealed class SearchHub(IPriceSearchService searchService, SearchesInFli
         finally
         {
             activeSearch.Release(cancellation);
-            searchesInFlight.Exit();
+            drain.Exit();
         }
     }
 }

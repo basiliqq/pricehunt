@@ -5,20 +5,11 @@ using PriceHunt.Application.Searching;
 namespace PriceHunt.Api.Mapping;
 
 /// <summary>
-/// Translates between the wire contract of the search stream and the application's own models,
-/// so that neither side has to change when the other does.
+/// Turns the application's search events into the wire contract of the search stream. The two differ: on the wire
+/// an event names its type, carries the supplier as an id and a name, and gives times in whole milliseconds.
 /// </summary>
 internal static class SearchMappings
 {
-    public static SearchCriteria ToCriteria(this SearchRequest request) => new()
-    {
-        FromLocation = request.FromLocation,
-        ToLocation = request.ToLocation,
-        FromDate = request.FromDate,
-        ToDate = request.ToDate,
-        SupplierIds = request.SupplierIds,
-    };
-
     public static SearchEventDto ToDto(this SearchEvent searchEvent) => searchEvent switch
     {
         SearchStarted started => new SearchStartedDto(

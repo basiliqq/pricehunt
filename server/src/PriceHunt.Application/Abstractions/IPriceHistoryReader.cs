@@ -9,5 +9,6 @@ namespace PriceHunt.Application.Abstractions;
 /// </summary>
 public interface IPriceHistoryReader
 {
-    Task<PagedResult<PriceHistoryItem>> GetPageAsync(PriceHistoryFilter filter, CancellationToken cancellationToken);
+    /// <param name="query">Already checked and tidied up by <see cref="PriceHistoryService"/>.</param>
+    Task<PagedResult<PriceHistoryItem>> GetPageAsync(PriceHistoryQuery query, CancellationToken cancellationToken);
 }
