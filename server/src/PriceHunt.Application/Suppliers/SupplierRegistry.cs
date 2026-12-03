@@ -6,7 +6,7 @@ using PriceHunt.Domain.Suppliers;
 namespace PriceHunt.Application.Suppliers;
 
 /// <summary>
-/// Built once at startup from every registered <see cref="ISupplierClient"/>. Adding a supplier means registering
+/// Built once, from every registered <see cref="ISupplierClient"/>. Adding a supplier means registering
 /// one more adapter; nothing else in the application changes.
 /// </summary>
 internal sealed class SupplierRegistry : ISupplierRegistry

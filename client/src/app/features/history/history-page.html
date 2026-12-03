@@ -5,7 +5,7 @@
       <p class="page-lead">Every supplier response from every search, including failures and suppliers that never answered.</p>
     </div>
 
-    <button matButton="outlined" type="button" [disabled]="store.loading()" (click)="store.refresh()">Refresh</button>
+    <button matButton="outlined" type="button" [disabled]="store.loading()" (click)="reload()">Refresh</button>
   </header>
 
   <section class="card" aria-label="Filters">
@@ -15,19 +15,22 @@
   @if (store.error(); as error) {
     <div class="banner" role="alert">
       <span>{{ error }}</span>
-      <button matButton type="button" (click)="store.refresh()">Try again</button>
+      <button matButton type="button" [disabled]="store.loading()" (click)="reload()">Try again</button>
     </div>
   }
 
-  <section class="card table-card" aria-label="Past supplier responses">
-    <app-history-table
-      [items]="store.items()"
-      [totalCount]="store.totalCount()"
-      [sort]="store.sort()"
-      [paging]="store.paging()"
-      [loading]="store.loading()"
-      (sortChange)="store.setSort($event)"
-      (pagingChange)="store.setPaging($event)"
-    />
-  </section>
+  <!-- An empty table says "nothing matches these filters". Under an error that is not known, so it is left out. -->
+  @if (!store.error() || store.items().length > 0) {
+    <section class="card table-card" aria-label="Past supplier responses">
+      <app-history-table
+        [items]="store.items()"
+        [totalCount]="store.totalCount()"
+        [sort]="store.sort()"
+        [paging]="store.paging()"
+        [loading]="store.loading()"
+        (sortChange)="store.setSort($event)"
+        (pagingChange)="store.setPaging($event)"
+      />
+    </section>
+  }
 </div>

@@ -7,7 +7,7 @@
   </header>
 
   <section class="card" aria-label="Search">
-    @if (suppliers.status() === 'error') {
+    @if (suppliers.failed()) {
       <div class="banner" role="alert">
         <span>The list of suppliers could not be loaded. Check that the API is running.</span>
         <button matButton type="button" (click)="suppliers.load()">Try again</button>

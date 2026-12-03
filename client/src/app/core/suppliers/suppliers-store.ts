@@ -1,9 +1,7 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 
 import { Supplier } from './supplier';
-
-type LoadStatus = 'loading' | 'ready' | 'error';
 
 /**
  * The supplier catalogue. Loaded once and shared by both screens: the search form and the history
@@ -13,25 +11,25 @@ type LoadStatus = 'loading' | 'ready' | 'error';
 export class SuppliersStore {
   private readonly http = inject(HttpClient);
 
-  private readonly state = signal<{ status: LoadStatus; suppliers: readonly Supplier[] }>({
-    status: 'loading',
-    suppliers: [],
-  });
+  private readonly suppliersState = signal<readonly Supplier[]>([]);
+  private readonly failedState = signal(false);
 
-  readonly suppliers = computed(() => this.state().suppliers);
-  readonly status = computed(() => this.state().status);
+  readonly suppliers = this.suppliersState.asReadonly();
+
+  /** The list could not be loaded; `load()` tries again. */
+  readonly failed = this.failedState.asReadonly();
 
   constructor() {
     this.load();
   }
 
-  /** Also the retry action when the first attempt failed. */
+  /** Also the retry action when an attempt has failed. */
   load(): void {
-    this.state.set({ status: 'loading', suppliers: [] });
+    this.failedState.set(false);
 
     this.http.get<Supplier[]>('/api/suppliers').subscribe({
-      next: (suppliers) => this.state.set({ status: 'ready', suppliers }),
-      error: () => this.state.set({ status: 'error', suppliers: [] }),
+      next: (suppliers) => this.suppliersState.set(suppliers),
+      error: () => this.failedState.set(true),
     });
   }
 }

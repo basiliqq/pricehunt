@@ -322,7 +322,7 @@ An invalid request fails the invocation with a readable message, before anything
 | `status` | `succeeded`, `failed`, `timedOut`. Repeat for several |
 | `sortBy` | `date` (default), `route`, `supplier`, `price`, `responseTime`, `status` |
 | `sortDirection` | `asc` or `desc` (default) |
-| `page`, `pageSize` | 1-based page; page size 1 to 100, default 20 |
+| `page`, `pageSize` | 1-based page, 1 to 100000, default 1; page size 1 to 100, default 20 |
 
 The response is `{ "items": […], "page": 1, "pageSize": 20, "totalCount": 137 }`. Invalid parameters produce a `400` problem document (RFC 9457) listing the errors per field.
 
@@ -338,7 +338,7 @@ The response is `{ "items": […], "page": 1, "pageSize": 20, "totalCount": 137 
 
 **The domain protects its own rules.** `Search` allows only selected suppliers to answer, each at most once, and nothing after it has finished. The pipeline cannot record an inconsistent search even if it has a bug.
 
-**Validation happens in one place per use case**, in the application layer, and both transports report it in their own way: REST as a `400` problem document, SignalR as a hub error with the same message. Reading the wire format (enum names and date-times in a query string) is the API layer's job and is reported through the same exception, so a caller sees one shape of error. Search validation runs eagerly, before the stream starts, because an iterator method executes nothing until it is enumerated.
+**The rules of each use case are checked in one place**, in the application layer, and both transports report a broken rule in their own way: REST as a `400` problem document, SignalR as a hub error with the same message. Reading the wire format is the API layer's job: a number that cannot be bound is answered by the framework, and enum names and date-times in the query string are parsed by the mapper and reported through the same exception as a broken rule, so a caller sees one shape of error. These are separate steps, and each reports everything it finds: a history request with a misspelt `sortBy` and a `pageSize` of 1000 is told about `sortBy` first and about `pageSize` on the next attempt. Search validation runs eagerly, before the stream starts, because an iterator method executes nothing until it is enumerated.
 
 **The two REST endpoints are controllers.** `SuppliersController` and `HistoryController` are thin: an action reads the request, calls one application service and maps the result. Minimal APIs would serve two `GET` routes equally well, and the first version used them; I chose controllers for their familiar structure: one class per resource, attribute routing and the `[ApiController]` conventions. A value that cannot be bound, such as `page=abc`, is answered by the framework with the same kind of `400` problem document as a broken rule, and every query parameter states its wire name, so the OpenAPI document and a binding error say `pageSize`, as the JSON does, and not `PageSize`. The price is a second set of JSON options: MVC has its own, apart from the ones the OpenAPI document and the problem details use, and `Program.cs` configures both with the same method.
 

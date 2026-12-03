@@ -49,6 +49,17 @@ describe('ResultsList', () => {
     expect(highlighted.map((row) => row.dataset['supplier'])).toEqual(['delta']);
   });
 
+  it('fades the highlight into the background the row has by itself', async () => {
+    await render([pending('atlas'), pending('bravo')]);
+
+    await render([quoted('atlas', 1900), pending('bravo')]);
+
+    // One keyframe, at the start: the animation ends on the row's own background, whatever that is. The cheapest
+    // row has a tint of its own and must not lose it for a moment and get it back with a jump.
+    const [keyframes] = vi.mocked(Element.prototype.animate).mock.calls[0];
+    expect(keyframes).toEqual([{ backgroundColor: expect.any(String), offset: 0 }]);
+  });
+
   it('highlights a supplier that answers with a failure too', async () => {
     await render([pending('atlas'), pending('bravo')]);
 

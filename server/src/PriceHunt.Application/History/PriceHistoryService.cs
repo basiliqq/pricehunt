@@ -8,6 +8,11 @@ internal sealed class PriceHistoryService(IPriceHistoryReader reader) : IPriceHi
 {
     public const int DefaultPageSize = 20;
     public const int MaxPageSize = 100;
+
+    /// <summary>
+    /// The last page that can be asked for. The limit keeps the row offset, <c>(page - 1) * pageSize</c>, far inside
+    /// the range of an <see cref="int"/>: 100,000 pages of 100 rows are ten million rows.
+    /// </summary>
     public const int MaxPage = 100_000;
 
     public Task<PagedResult<PriceHistoryItem>> GetAsync(PriceHistoryQuery query, CancellationToken cancellationToken)

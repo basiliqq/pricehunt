@@ -6,12 +6,12 @@ import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import { debounceTime, distinctUntilChanged, map } from 'rxjs';
+import { debounceTime, distinctUntilChanged, map, skip, startWith } from 'rxjs';
 
 import { Supplier } from '../../../core/suppliers/supplier';
 import { SupplierSelect } from '../../../shared/ui/supplier-select';
 import { toIsoDate } from '../../../shared/util/dates';
-import { HistoryFilters, ResponseStatus } from '../data/history-models';
+import { HistoryFilters, NO_FILTERS, ResponseStatus } from '../data/history-models';
 
 const DEBOUNCE_MS = 300;
 
@@ -64,7 +64,10 @@ export class HistoryFiltersForm {
         debounceTime(DEBOUNCE_MS),
         map(() => this.toFilters()),
         // A change that leaves the filters the same (trailing spaces, say) should not reload the table.
+        // The form opens with no filters, and that is what the first change is compared with.
+        startWith(NO_FILTERS),
         distinctUntilChanged((previous, current) => JSON.stringify(previous) === JSON.stringify(current)),
+        skip(1),
         takeUntilDestroyed(),
       )
       .subscribe((filters) => this.filtersChange.emit(filters));

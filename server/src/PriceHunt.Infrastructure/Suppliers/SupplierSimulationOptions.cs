@@ -48,6 +48,17 @@ internal sealed class SupplierSimulationOptions
                 yield return $"FailureRate of supplier '{supplier.Id}' must be between 0 and 1.";
             }
         }
+
+        // The id is what a search and the history refer to a supplier by, so it has to name exactly one.
+        var repeatedIds = Suppliers
+            .Where(supplier => !string.IsNullOrWhiteSpace(supplier.Id))
+            .GroupBy(supplier => supplier.Id, StringComparer.Ordinal)
+            .Where(group => group.Count() > 1);
+
+        foreach (var repeated in repeatedIds)
+        {
+            yield return $"Supplier id '{repeated.Key}' is configured more than once.";
+        }
     }
 }
 

@@ -46,7 +46,7 @@ public sealed record HistoryRequest
     [FromQuery(Name = "status")]
     public string[]? Status { get; init; }
 
-    /// <summary>1-based page number. Defaults to 1.</summary>
+    /// <summary>1-based page number, 1 to 100000. Defaults to 1.</summary>
     [FromQuery(Name = "page")]
     public int? Page { get; init; }
 

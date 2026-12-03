@@ -80,6 +80,7 @@ public sealed class PriceHistoryServiceTests
     [Theory]
     [InlineData(0, 20, "page")]
     [InlineData(-3, 20, "page")]
+    [InlineData(100_001, 20, "page")]
     [InlineData(1, 0, "pageSize")]
     [InlineData(1, 101, "pageSize")]
     public async Task Rejects_paging_outside_the_allowed_range(int page, int pageSize, string field)

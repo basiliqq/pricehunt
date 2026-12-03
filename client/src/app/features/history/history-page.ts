@@ -21,4 +21,13 @@ import { HistoryTable } from './ui/history-table';
 export class HistoryPage {
   protected readonly store = inject(HistoryStore);
   protected readonly suppliers = inject(SuppliersStore);
+
+  /** "Refresh" and "Try again": loads the table again, and the supplier list too if it never arrived. */
+  protected reload(): void {
+    if (this.suppliers.failed()) {
+      this.suppliers.load();
+    }
+
+    this.store.refresh();
+  }
 }

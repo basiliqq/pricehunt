@@ -112,6 +112,21 @@ public sealed class SimulatedSupplierClientTests
         Assert.NotEmpty(new SupplierSimulationOptions().Validate());
     }
 
+    [Fact]
+    public void Two_suppliers_with_the_same_id_are_reported()
+    {
+        var options = new SupplierSimulationOptions
+        {
+            Suppliers =
+            [
+                new SimulatedSupplierProfile { Id = "atlas", Name = "Atlas Freight" },
+                new SimulatedSupplierProfile { Id = "atlas", Name = "Atlas Freight Europe" },
+            ],
+        };
+
+        Assert.Equal(["Supplier id 'atlas' is configured more than once."], options.Validate());
+    }
+
     private SimulatedSupplierClient Create(SimulatedSupplierProfile profile, int seed) =>
         new(profile, Simulation, _time, new Random(seed));
 }

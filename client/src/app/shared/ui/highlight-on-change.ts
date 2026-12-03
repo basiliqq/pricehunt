@@ -34,10 +34,11 @@ export class HighlightOnChange {
       }
 
       const tint = getComputedStyle(this.host).getPropertyValue('--highlight-color').trim() || FALLBACK_TINT;
-      this.host.animate([{ backgroundColor: tint }, { backgroundColor: 'transparent' }], {
-        duration: DURATION_MS,
-        easing: 'ease-out',
-      });
+
+      // Only the first keyframe is given, so the tint fades into whatever background the element has by itself.
+      // Fading to "transparent" would take that background away from an element that has one, and give it back
+      // in a single frame when the animation ends.
+      this.host.animate([{ backgroundColor: tint, offset: 0 }], { duration: DURATION_MS, easing: 'ease-out' });
     });
   }
 }
