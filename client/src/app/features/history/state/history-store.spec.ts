@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { Observable, Subject } from 'rxjs';
 
 import { HistoryApi } from '../data/history-api';
-import { HistoryItem, HistoryResponse, HistoryQuery, NO_FILTERS } from '../data/history-models';
+import { HistoryItem, HistoryQuery, HistoryResponse, NO_FILTERS } from '../data/history-models';
 import { HistoryStore } from './history-store';
 
 /** Stands in for the HTTP API: every request is a subject the test answers when it chooses to. */

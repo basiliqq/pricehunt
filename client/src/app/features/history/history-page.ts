@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 
-import { SuppliersStore } from '../../core/suppliers/suppliers-store';
+import { SuppliersStore } from '../../shared/suppliers-store';
 import { HistoryStore } from './state/history-store';
 import { HistoryFiltersForm } from './ui/history-filters';
 import { HistoryTable } from './ui/history-table';

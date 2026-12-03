@@ -15,11 +15,11 @@ import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 
-import { Supplier } from '../../../core/suppliers/supplier';
-import { matchPorts } from '../../../shared/data/ports';
-import { SupplierSelect } from '../../../shared/ui/supplier-select';
-import { addDays, startOfToday, toIsoDate } from '../../../shared/util/dates';
+import { addDays, startOfToday, toIsoDate } from '../../../shared/dates';
+import { Supplier } from '../../../shared/supplier';
+import { SupplierSelect } from '../../../shared/supplier-select';
 import { SearchCriteria } from '../data/search-models';
+import { matchPorts } from './ports';
 
 const MAX_LOCATION_LENGTH = 100;
 

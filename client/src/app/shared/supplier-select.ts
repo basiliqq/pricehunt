@@ -4,7 +4,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
 
-import { Supplier } from '../../core/suppliers/supplier';
+import { Supplier } from './supplier';
 
 /**
  * Multi-select of suppliers with "select all" and "clear" shortcuts. Used by the search form and by the

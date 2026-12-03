@@ -1,4 +1,4 @@
-import { Supplier } from '../../../core/suppliers/supplier';
+import { Supplier } from '../../../shared/supplier';
 
 /** What the user asked for. Dates are calendar days in ISO form (yyyy-MM-dd). */
 export interface SearchCriteria {

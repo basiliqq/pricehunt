@@ -5,7 +5,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSortModule, Sort } from '@angular/material/sort';
 import { MatTableModule } from '@angular/material/table';
 
-import { DurationPipe } from '../../../shared/ui/duration-pipe';
+import { DurationPipe } from '../../../shared/duration-pipe';
 import {
   HistoryItem,
   HistoryPaging,

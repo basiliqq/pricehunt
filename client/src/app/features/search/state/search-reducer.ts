@@ -1,4 +1,4 @@
-import { Supplier } from '../../../core/suppliers/supplier';
+import { Supplier } from '../../../shared/supplier';
 import { SearchCriteria, SearchEvent } from '../data/search-models';
 
 /**

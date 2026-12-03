@@ -1,10 +1,10 @@
 import { CurrencyPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
-import { DurationPipe } from '../../../shared/ui/duration-pipe';
-import { FlipList } from '../../../shared/ui/flip-list';
-import { HighlightOnChange } from '../../../shared/ui/highlight-on-change';
+import { DurationPipe } from '../../../shared/duration-pipe';
 import { SupplierRow } from '../state/search-reducer';
+import { FlipList } from './flip-list';
+import { HighlightOnChange } from './highlight-on-change';
 
 /**
  * The live price list. It keeps exactly one row per selected supplier from the first moment, so the list

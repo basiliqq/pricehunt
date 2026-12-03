@@ -1,8 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNativeDateAdapter } from '@angular/material/core';
 
-import { Supplier } from '../../../core/suppliers/supplier';
-import { addDays, startOfToday, toIsoDate } from '../../../shared/util/dates';
+import { addDays, startOfToday, toIsoDate } from '../../../shared/dates';
+import { Supplier } from '../../../shared/supplier';
 import { SearchCriteria } from '../data/search-models';
 import { SearchForm } from './search-form';
 

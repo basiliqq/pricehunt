@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { Observable, Subject, finalize } from 'rxjs';
 
-import { Supplier } from '../../../core/suppliers/supplier';
+import { Supplier } from '../../../shared/supplier';
 import { SearchHubClient } from '../data/search-hub-client';
 import { SearchCriteria, SearchEvent } from '../data/search-models';
 import { SearchStore } from './search-store';

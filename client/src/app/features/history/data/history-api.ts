@@ -2,8 +2,8 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
-import { addDays, fromIsoDate } from '../../../shared/util/dates';
-import { HistoryResponse, HistoryQuery } from './history-models';
+import { addDays, fromIsoDate } from '../../../shared/dates';
+import { HistoryQuery, HistoryResponse } from './history-models';
 
 @Injectable({ providedIn: 'root' })
 export class HistoryApi {

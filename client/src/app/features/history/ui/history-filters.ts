@@ -8,9 +8,9 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { debounceTime, distinctUntilChanged, map, skip, startWith } from 'rxjs';
 
-import { Supplier } from '../../../core/suppliers/supplier';
-import { SupplierSelect } from '../../../shared/ui/supplier-select';
-import { toIsoDate } from '../../../shared/util/dates';
+import { toIsoDate } from '../../../shared/dates';
+import { Supplier } from '../../../shared/supplier';
+import { SupplierSelect } from '../../../shared/supplier-select';
 import { HistoryFilters, NO_FILTERS, ResponseStatus, STATUS_LABELS } from '../data/history-models';
 
 const DEBOUNCE_MS = 300;

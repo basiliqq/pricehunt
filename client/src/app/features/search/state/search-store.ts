@@ -1,7 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Subscription } from 'rxjs';
 
-import { Supplier } from '../../../core/suppliers/supplier';
+import { Supplier } from '../../../shared/supplier';
 import { SearchHubClient } from '../data/search-hub-client';
 import { SearchCriteria } from '../data/search-models';
 import {

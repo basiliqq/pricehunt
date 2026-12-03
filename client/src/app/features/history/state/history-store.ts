@@ -1,7 +1,7 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { Subscription } from 'rxjs';
 
-import { describeHttpError } from '../../../core/http/describe-http-error';
+import { describeHttpError } from '../data/describe-http-error';
 import { HistoryApi } from '../data/history-api';
 import {
   HistoryFilters,

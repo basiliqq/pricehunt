@@ -2,7 +2,7 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 
-import { SuppliersStore } from '../../core/suppliers/suppliers-store';
+import { SuppliersStore } from '../../shared/suppliers-store';
 import { SearchCriteria } from './data/search-models';
 import { SearchStore } from './state/search-store';
 import { ResultsList } from './ui/results-list';

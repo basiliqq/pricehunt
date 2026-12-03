@@ -1,6 +1,6 @@
 import { Directive, ElementRef, effect, inject, input } from '@angular/core';
 
-import { prefersReducedMotion } from '../util/motion';
+import { prefersReducedMotion } from './motion';
 
 const DURATION_MS = 900;
 const FALLBACK_TINT = 'rgba(103, 80, 164, 0.18)';

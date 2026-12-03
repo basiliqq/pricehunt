@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNativeDateAdapter } from '@angular/material/core';
 
-import { Supplier } from '../../../core/suppliers/supplier';
+import { Supplier } from '../../../shared/supplier';
 import { HistoryFilters, NO_FILTERS } from '../data/history-models';
 import { HistoryFiltersForm } from './history-filters';
 

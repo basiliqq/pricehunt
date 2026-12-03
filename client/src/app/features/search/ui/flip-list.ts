@@ -1,6 +1,6 @@
 import { Directive, ElementRef, afterRenderEffect, inject, input } from '@angular/core';
 
-import { prefersReducedMotion } from '../util/motion';
+import { prefersReducedMotion } from './motion';
 
 const DURATION_MS = 320;
 const EASING = 'cubic-bezier(0.2, 0, 0, 1)';
